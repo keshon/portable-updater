@@ -22,9 +22,12 @@ import (
 
 type downloadRange struct{ start, end int64 }
 
-var downloadWorkers = 8
-var downloadChunkBytes int64 = 256 << 10
-var downloadClientFactory = httpx.NewClient
+// Downloader borrows Client when supplied; otherwise each worker owns a transport.
+type Downloader struct {
+	Client     *http.Client
+	workers    int
+	chunkBytes int64
+}
 
 func chunkName(r downloadRange) string { return fmt.Sprintf("%010d-%010d", r.start, r.end) }
 func fetchChunk(ctx context.Context, client *http.Client, asset release.Asset, r downloadRange, dir string) error {
@@ -82,6 +85,19 @@ func fetchChunk(ctx context.Context, client *http.Client, asset release.Asset, r
 	return os.Rename(partial, complete)
 }
 func Fetch(ctx context.Context, asset release.Asset, destination string, progress io.Writer) error {
+	downloader := Downloader{}
+	return downloader.Fetch(ctx, asset, destination, progress)
+}
+
+func (d *Downloader) Fetch(ctx context.Context, asset release.Asset, destination string, progress io.Writer) error {
+	workers := d.workers
+	if workers <= 0 {
+		workers = 8
+	}
+	chunkBytes := d.chunkBytes
+	if chunkBytes <= 0 {
+		chunkBytes = 256 << 10
+	}
 	if files.Exists(destination) {
 		digest, e := files.Digest(destination)
 		if e != nil {
@@ -109,8 +125,8 @@ func Fetch(ctx context.Context, asset release.Asset, destination string, progres
 		return e
 	}
 	var ranges []downloadRange
-	for start := int64(0); start < asset.Size; start += downloadChunkBytes {
-		end := start + downloadChunkBytes - 1
+	for start := int64(0); start < asset.Size; start += chunkBytes {
+		end := start + chunkBytes - 1
 		if end >= asset.Size {
 			end = asset.Size - 1
 		}
@@ -127,14 +143,17 @@ func Fetch(ctx context.Context, asset release.Asset, destination string, progres
 		bytes int64
 		err   error
 	}
-	results := make(chan result, downloadWorkers)
-	var workers sync.WaitGroup
-	for i := 0; i < downloadWorkers; i++ {
-		workers.Add(1)
+	results := make(chan result, workers)
+	var running sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		running.Add(1)
 		go func() {
-			defer workers.Done()
-			client := downloadClientFactory()
-			defer client.CloseIdleConnections()
+			defer running.Done()
+			client := d.Client
+			if client == nil {
+				client = httpx.NewClient()
+				defer client.CloseIdleConnections()
+			}
 			for r := range jobs {
 				if ctx.Err() != nil {
 					return
@@ -147,7 +166,7 @@ func Fetch(ctx context.Context, asset release.Asset, destination string, progres
 			}
 		}()
 	}
-	go func() { workers.Wait(); close(results) }()
+	go func() { running.Wait(); close(results) }()
 	var completed int64
 	var failure error
 	for r := range results {

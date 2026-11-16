@@ -56,7 +56,7 @@ func (u *transaction) recover() error {
 	switch u.state.Phase {
 	case "swapping", "old_moved":
 		if !files.Exists(runtime) && files.Exists(previous) {
-			if e = renamePath(previous, runtime); e != nil {
+			if e = u.rename(previous, runtime); e != nil {
 				return e
 			}
 			u.state.Phase = "staged"
@@ -69,7 +69,7 @@ func (u *transaction) recover() error {
 		}
 	case "rolling_back":
 		if !files.Exists(runtime) && files.Exists(stage) && files.Exists(previous) {
-			if e = renamePath(stage, runtime); e != nil {
+			if e = u.rename(stage, runtime); e != nil {
 				return e
 			}
 			u.state.Phase = "applied"

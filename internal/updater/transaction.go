@@ -21,9 +21,15 @@ type transaction struct {
 	policy           installPolicy
 	state            journal
 	logWriter        io.Writer
+	renamePath       func(string, string) error
 }
 
-var renamePath = os.Rename
+func (u *transaction) rename(from, to string) error {
+	if u.renamePath != nil {
+		return u.renamePath(from, to)
+	}
+	return os.Rename(from, to)
+}
 
 func (u *transaction) runtime() string {
 	return filepath.Join(u.root, filepath.FromSlash(u.policy.Runtime))

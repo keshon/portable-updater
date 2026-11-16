@@ -19,5 +19,3 @@ func NewClient() *http.Client {
 		return nil
 	}}
 }
-
-var Client = NewClient()

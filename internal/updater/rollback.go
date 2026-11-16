@@ -34,13 +34,13 @@ func (u *transaction) rollback() error {
 	if e = u.save(); e != nil {
 		return e
 	}
-	if e = renamePath(runtime, dst); e != nil {
+	if e = u.rename(runtime, dst); e != nil {
 		u.state.Phase = "applied"
 		_ = u.save()
 		return e
 	}
-	if e = renamePath(previous, runtime); e != nil {
-		restore := renamePath(dst, runtime)
+	if e = u.rename(previous, runtime); e != nil {
+		restore := u.rename(dst, runtime)
 		if restore == nil {
 			u.state.Phase = "applied"
 			_ = u.save()

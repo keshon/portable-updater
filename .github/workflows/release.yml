@@ -36,6 +36,9 @@ jobs:
         run: go build -trimpath -ldflags "-s -w -X=github.com/keshon/portable-updater/internal/app.Version=$env:RELEASE_VERSION" -o portable-update.exe ./cmd/portable-updater
       - name: Package release
         run: go run ./cmd/package -version $env:RELEASE_VERSION
+      - name: Verify extracted release
+        shell: pwsh
+        run: go run ./cmd/smoke -archive "dist/portable-updater-$env:RELEASE_VERSION-windows-x64.zip" -version $env:RELEASE_VERSION
       - uses: actions/upload-artifact@v4
         with:
           name: portable-updater-windows-x64

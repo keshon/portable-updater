@@ -30,10 +30,8 @@ func TestExecutableUnpackValidatesBeforeStaging(t *testing.T) {
 				source = filepath.Join(t.TempDir(), "invalid.exe")
 				put(t, source, "not a PE executable")
 			}
-			original := runExecutableUnpack
-			t.Cleanup(func() { runExecutableUnpack = original })
 			called := false
-			runExecutableUnpack = func(ctx context.Context, executable, destination, temporary string, arguments []string, out io.Writer) error {
+			project.unpack = func(ctx context.Context, executable, destination, temporary string, arguments []string, out io.Writer) error {
 				called = true
 				if mode == "success-inline" {
 					if len(arguments) != 1 || arguments[0] != "--extract-to="+destination {

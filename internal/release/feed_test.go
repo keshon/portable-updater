@@ -44,8 +44,8 @@ func TestJSONFeedRejectsInvalidDocuments(t *testing.T) {
 			if strings.HasPrefix(body, `{"platform"`) {
 				body = `{"version":"v1","artifacts":[` + body + `]}`
 			}
-			mockHTTP(t, func(r *http.Request) (*http.Response, error) { return jsonResponse(body), nil })
-			if _, err := (JSONFeedProvider{}).Latest(context.Background(), sampleFeed(), "stable"); err == nil {
+			client := mockHTTP(t, func(r *http.Request) (*http.Response, error) { return jsonResponse(body), nil })
+			if _, err := (JSONFeedProvider{Client: client}).Latest(context.Background(), sampleFeed(), "stable"); err == nil {
 				t.Fatal("invalid feed accepted")
 			}
 		})
@@ -94,8 +94,8 @@ func TestJSONFeedPointerEscapes(t *testing.T) {
 }
 
 func TestJSONFeedUnsupportedChannelDoesNotRequest(t *testing.T) {
-	mockHTTP(t, func(r *http.Request) (*http.Response, error) { t.Fatal("unexpected request"); return nil, nil })
-	if _, err := (JSONFeedProvider{}).Latest(context.Background(), sampleFeed(), "nightly"); err == nil {
+	client := mockHTTP(t, func(r *http.Request) (*http.Response, error) { t.Fatal("unexpected request"); return nil, nil })
+	if _, err := (JSONFeedProvider{Client: client}).Latest(context.Background(), sampleFeed(), "nightly"); err == nil {
 		t.Fatal("undefined channel accepted")
 	}
 }
@@ -129,7 +129,7 @@ func TestJSONFeedHEADFailures(t *testing.T) {
 			s := sampleFeed()
 			s.Feed.Size = ""
 			s.Feed.SizeFromHead = true
-			mockHTTP(t, func(r *http.Request) (*http.Response, error) {
+			client := mockHTTP(t, func(r *http.Request) (*http.Response, error) {
 				if r.Method == "HEAD" {
 					response := jsonResponse("")
 					response.StatusCode = test.status
@@ -138,7 +138,7 @@ func TestJSONFeedHEADFailures(t *testing.T) {
 				}
 				return jsonResponse(fmt.Sprintf(`{"version":"v1","artifacts":[{"platform":"win64","url":"https://downloads.example.test/packages/app.zip","digest":%q}]}`, strings.Repeat("a", 64))), nil
 			})
-			if _, err := (JSONFeedProvider{}).Latest(context.Background(), s, "stable"); err == nil {
+			if _, err := (JSONFeedProvider{Client: client}).Latest(context.Background(), s, "stable"); err == nil {
 				t.Fatal("invalid HEAD size accepted")
 			}
 		})

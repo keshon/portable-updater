@@ -38,4 +38,9 @@ func compareVersion(a, b Version) int {
 	return 0
 }
 
-var executableVersion = platform.FileVersion
+func (p *Engine) fileVersion(path string) (string, error) {
+	if p.executableVersion != nil {
+		return p.executableVersion(path)
+	}
+	return platform.FileVersion(path)
+}

@@ -7,27 +7,26 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
+
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/keshon/portable-updater/internal/files"
+	"github.com/keshon/portable-updater/internal/platform"
 )
 
 // Execute only the verified release asset; adapter arguments are passed without a shell.
-var runExecutableUnpack = func(ctx context.Context, source, destination, temporary string, arguments []string, output io.Writer) error {
-	command := exec.CommandContext(ctx, source, arguments...)
-	command.Dir = filepath.Dir(destination)
+func runExecutableUnpack(ctx context.Context, source, destination, temporary string, arguments []string, output io.Writer) error {
+	command := platform.Command{Path: source, Arguments: arguments, Directory: filepath.Dir(destination), Output: output}
 	for _, value := range os.Environ() {
 		key, _, _ := strings.Cut(value, "=")
 		if !strings.EqualFold(key, "TEMP") && !strings.EqualFold(key, "TMP") {
-			command.Env = append(command.Env, value)
+			command.Environment = append(command.Environment, value)
 		}
 	}
-	command.Env = append(command.Env, "TEMP="+temporary, "TMP="+temporary)
-	command.Stdout, command.Stderr = output, output
-	return command.Run()
+	command.Environment = append(command.Environment, "TEMP="+temporary, "TMP="+temporary)
+	return platform.RunCommand(ctx, command)
 }
 
 func (p *Engine) preparePackage(ctx context.Context, source string, expected Version) (string, error) {
@@ -67,8 +66,13 @@ func (p *Engine) preparePackage(ctx context.Context, source string, expected Ver
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	if err := runExecutableUnpack(ctx, source, destination, temporary, arguments, p.output()); err != nil {
-		return "", fmt.Errorf("Executable unpack failed; current runtime kept: %w", err)
+	unpack := p.unpack
+	if unpack == nil {
+		unpack = runExecutableUnpack
+	}
+	err = unpack(ctx, source, destination, temporary, arguments, p.output())
+	if err != nil {
+		return "", fmt.Errorf("executable unpack failed; current runtime kept: %w", err)
 	}
 	if err := files.ValidateTree(destination); err != nil {
 		return "", err

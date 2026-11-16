@@ -19,14 +19,13 @@ func TestFailedSwapRestoresCurrentRuntime(t *testing.T) {
 		t.Fatal(e)
 	}
 	stage := filepath.Join(u.root, u.state.Stage)
-	original := renamePath
-	renamePath = func(from, to string) error {
+	original := os.Rename
+	u.renamePath = func(from, to string) error {
 		if from == stage && to == u.runtime() {
 			return errors.New("injected candidate rename failure")
 		}
 		return original(from, to)
 	}
-	t.Cleanup(func() { renamePath = original })
 	if e := u.apply(false); e == nil {
 		t.Fatal("injected swap failure accepted")
 	}

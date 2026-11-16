@@ -3,13 +3,11 @@ package updater
 import (
 	"context"
 	"debug/pe"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/keshon/portable-updater/internal/console"
 	"github.com/keshon/portable-updater/internal/download"
@@ -19,22 +17,23 @@ import (
 )
 
 func (p *Engine) validateCandidate(path string, expected Version) error {
-	if e := files.ValidateTree(path); e != nil {
-		return e
+	err := files.ValidateTree(path)
+	if err != nil {
+		return err
 	}
 	for _, rel := range p.Adapter.RequiredPackage {
-		target, e := files.Join(path, rel)
-		if e != nil {
-			return e
+		target, err := files.Join(path, rel)
+		if err != nil {
+			return err
 		}
 		if !files.Exists(target) {
 			return fmt.Errorf("downloaded package is incomplete: missing %s", rel)
 		}
 	}
 	if p.Adapter.Version.Kind == "artifact-sha256" {
-		f, e := pe.Open(filepath.Join(path, p.policy.Executable))
-		if e != nil {
-			return fmt.Errorf("candidate is not a Windows executable: %w", e)
+		f, err := pe.Open(filepath.Join(path, p.policy.Executable))
+		if err != nil {
+			return fmt.Errorf("candidate is not a Windows executable: %w", err)
 		}
 		defer f.Close()
 		if f.Machine != pe.IMAGE_FILE_MACHINE_AMD64 {
@@ -42,13 +41,13 @@ func (p *Engine) validateCandidate(path string, expected Version) error {
 		}
 		return nil
 	}
-	value, e := executableVersion(filepath.Join(path, p.policy.Executable))
-	if e != nil {
-		return e
+	value, err := p.fileVersion(filepath.Join(path, p.policy.Executable))
+	if err != nil {
+		return err
 	}
-	version, e := parseVersion(value)
-	if e != nil {
-		return e
+	version, err := parseVersion(value)
+	if err != nil {
+		return err
 	}
 	if compareVersion(version, expected) != 0 {
 		return errors.New("downloaded executable version does not match its release tag")
@@ -56,137 +55,80 @@ func (p *Engine) validateCandidate(path string, expected Version) error {
 	return nil
 }
 
-type Receipt struct {
-	Adapter         string          `json:"adapter"`
-	Tag             string          `json:"tag"`
-	Asset           release.Asset   `json:"asset"`
-	Companions      []release.Asset `json:"companions,omitempty"`
-	ExecutableHash  string          `json:"executable_hash"`
-	InstalledAt     string          `json:"installed_at"`
-	PreviousRuntime string          `json:"previous_runtime"`
-}
-
-func (p *Engine) writeReceipt(selected release.Selection, hash string) error {
-	return jsonFile(filepath.Join(p.home, "state/installed.json"), Receipt{Adapter: p.Adapter.ID, Tag: selected.Tag, Asset: selected.Asset, Companions: selected.Companions, ExecutableHash: hash, InstalledAt: files.Stamp(), PreviousRuntime: p.state.Previous})
-}
-func sameRelease(a, b release.Asset) bool {
-	return a.URL == b.URL && a.Size == b.Size && a.Digest == b.Digest && a.ID == b.ID && a.UpdatedAt == b.UpdatedAt
-}
-
-func (p *Engine) candidateMatchesInstalled(candidate string) (bool, error) {
-	match := true
-	err := filepath.WalkDir(candidate, func(path string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(candidate, path)
-		if err != nil {
-			return err
-		}
-		for _, keep := range p.policy.Preserve {
-			if files.Within(strings.ToLower(filepath.Clean(keep)), strings.ToLower(rel)) {
-				if entry.IsDir() {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		target, err := files.Join(p.runtime(), rel)
-		if err != nil {
-			return err
-		}
-		if !files.Exists(target) {
-			match = false
-			return nil
-		}
-		a, err := files.Digest(path)
-		if err != nil {
-			return err
-		}
-		b, err := files.Digest(target)
-		if err != nil {
-			return err
-		}
-		if a != b {
-			match = false
-		}
-		return nil
-	})
-	return match, err
-}
 func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error) {
 	console.New(display).Heading("%s\nChecking for updates...", p.policy.Name)
 	if p.state.Phase == "swapping" || p.state.Phase == "old_moved" || p.state.Phase == "rolling_back" {
 		fmt.Fprintln(display, "Recovering the interrupted update...")
-		if e := p.recover(); e != nil {
-			return e
+		err := p.recover()
+		if err != nil {
+			return err
 		}
 	}
-	if e := platform.GuardProcesses(p.runtime()); e != nil {
-		return e
+	err := platform.GuardProcesses(p.runtime())
+	if err != nil {
+		return err
 	}
 	for _, r := range p.Adapter.RequiredState {
-		target, e := files.Join(p.runtime(), r)
-		if e != nil {
-			return e
+		target, err := files.Join(p.runtime(), r)
+		if err != nil {
+			return err
 		}
 		if !files.Exists(target) {
 			return fmt.Errorf("required portable setting is missing: %s; current runtime kept", r)
 		}
 	}
 	executable := filepath.Join(p.runtime(), p.policy.Executable)
-	currentHash, e := files.Digest(executable)
-	if e != nil {
-		return e
+	currentHash, err := files.Digest(executable)
+	missingExecutable := os.IsNotExist(err)
+	if err != nil && !missingExecutable {
+		return err
 	}
 	var current, latest Version
 	currentString := "installed build"
 	numeric := p.Adapter.Version.Kind != "artifact-sha256"
-	if numeric {
-		currentString, e = executableVersion(executable)
-		if e != nil {
-			return e
+	if numeric && !missingExecutable {
+		currentString, err = p.fileVersion(executable)
+		if err != nil {
+			return err
 		}
-		current, e = parseVersion(currentString)
-		if e != nil {
-			return e
+		current, err = parseVersion(currentString)
+		if err != nil {
+			return err
 		}
 	}
 	provider := p.provider
 	if provider == nil {
-		provider, e = release.Lookup(p.Adapter.Source.Provider)
-		if e != nil {
-			return e
+		provider, err = release.Lookup(p.Adapter.Source.Provider)
+		if err != nil {
+			return err
 		}
 	}
-	selected, e := provider.Latest(ctx, p.Adapter.Source, p.Instance.Channel)
-	if e != nil {
-		return e
+	selected, err := provider.Latest(ctx, p.Adapter.Source, p.Instance.Channel)
+	if err != nil {
+		return err
 	}
 	if len(selected.Companions) != len(p.Adapter.Source.CompanionPatterns) {
 		return errors.New("release did not supply all configured companion archives")
 	}
 	if numeric {
-		latest, e = parseVersion(selected.Tag)
-		if e != nil {
-			return e
+		latest, err = parseVersion(selected.Tag)
+		if err != nil {
+			return err
 		}
-		switch compareVersion(current, latest) {
-		case 0:
-			console.New(display).Success("Already current (%s).", currentString)
-			return nil
-		case 1:
+		if compareVersion(current, latest) > 0 {
+			err = p.requiredInstalled()
+			if err != nil {
+				return fmt.Errorf("installed version is newer than %s but incomplete; refusing a downgrade: %w", selected.Tag, err)
+			}
 			fmt.Fprintf(display, "Installed version %s is newer than %s. Kept the installed runtime.\n", currentString, selected.Tag)
 			return nil
 		}
 	}
-	var receipt Receipt
-	// Rollback may restore different DLLs behind an identical launcher. Its last
-	// installed receipt no longer certifies the active runtime's contents.
-	if b, e := os.ReadFile(filepath.Join(p.home, "state/installed.json")); p.state.Phase != "rolled_back" && e == nil && json.Unmarshal(b, &receipt) == nil && receipt.Adapter == p.Adapter.ID && receipt.Tag == selected.Tag && sameRelease(receipt.Asset, selected.Asset) && sameCompanions(receipt.Companions, selected.Companions) && receipt.ExecutableHash == currentHash {
+	verified, err := p.receiptMatches(selected, currentHash)
+	if err != nil {
+		return err
+	}
+	if verified {
 		console.New(display).Success("Already current (%s).", selected.Tag)
 		return nil
 	}
@@ -197,33 +139,37 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 	}
 	fmt.Fprintf(display, "Updating %s -> %s (%s).\n", currentString, selected.Tag, p.Instance.Channel)
 	fmt.Fprintf(p.output(), "Integrity policy: %s; published digest: %s\n", p.Adapter.Source.Checksum, selected.Asset.Digest)
-	path, e := download.CachePath(p.work, selected.Asset)
-	if e != nil {
-		return e
+	path, err := download.CachePath(p.work, selected.Asset)
+	if err != nil {
+		return err
 	}
-	if e = download.Fetch(ctx, selected.Asset, path, display); e != nil {
-		return fmt.Errorf("could not download the update; the new package was not installed. Check the connection and run updater-update.cmd again: %w", e)
+	err = download.Fetch(ctx, selected.Asset, path, display)
+	if err != nil {
+		return fmt.Errorf("could not download the update; the new package was not installed. Check the connection and run updater-update.cmd again: %w", err)
 	}
 	var companionPaths []string
 	for _, asset := range selected.Companions {
-		companion, e := download.CachePath(p.work, asset)
-		if e != nil {
-			return e
+		companion, err := download.CachePath(p.work, asset)
+		if err != nil {
+			return err
 		}
 		fmt.Fprintf(display, "Downloading required package: %s\n", asset.Name)
-		if e = download.Fetch(ctx, asset, companion, display); e != nil {
-			return fmt.Errorf("companion download failed; the new package was not installed: %w", e)
+		err = download.Fetch(ctx, asset, companion, display)
+		if err != nil {
+			return fmt.Errorf("companion download failed; the new package was not installed: %w", err)
 		}
 		companionPaths = append(companionPaths, companion)
 	}
 
-	if e = platform.GuardProcesses(p.runtime()); e != nil {
-		return e
+	err = platform.GuardProcesses(p.runtime())
+	if err != nil {
+		return err
 	}
 	if p.state.Phase == "staged" {
 		p.state.Phase = "abandoned"
-		if e = p.save(); e != nil {
-			return e
+		err = p.save()
+		if err != nil {
+			return err
 		}
 	}
 	fmt.Fprintln(display, "Verifying and preparing the application package...")
@@ -243,49 +189,56 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 			return
 		}
 		p.state = previousJournal
-		if err = p.save(); err != nil {
+		err = p.save()
+		if err != nil {
 			resultErr = fmt.Errorf("%w; could not restore prior rollback journal: %v", resultErr, err)
 		}
 	}()
-	path, e = p.preparePackage(ctx, path, latest)
-	if e != nil {
-		return e
+	path, err = p.preparePackage(ctx, path, latest)
+	if err != nil {
+		return err
 	}
-	if e = p.stageCandidate(path, false); e != nil {
-		return e
+	err = p.stageCandidate(path, false)
+	if err != nil {
+		return err
 	}
-	candidate, e := files.Join(p.root, p.state.Stage)
-	if e != nil {
-		return e
+	candidate, err := files.Join(p.root, p.state.Stage)
+	if err != nil {
+		return err
 	}
-	if e = p.mergeCompanions(candidate, companionPaths); e != nil {
-		return e
+	err = p.mergeCompanions(candidate, companionPaths)
+	if err != nil {
+		return err
 	}
 
-	if e = p.validateCandidate(candidate, latest); e != nil {
-		return e
+	err = p.validateCandidate(candidate, latest)
+	if err != nil {
+		return err
 	}
-	candidateHash, e := files.Digest(filepath.Join(candidate, p.policy.Executable))
-	if e != nil {
-		return e
+	candidateHash, err := files.Digest(filepath.Join(candidate, p.policy.Executable))
+	if err != nil {
+		return err
 	}
-	matches := false
-	if !numeric && candidateHash == currentHash {
-		matches, e = p.candidateMatchesInstalled(candidate)
-		if e != nil {
-			return e
-		}
+	packageFiles, err := p.packageHashes(candidate)
+	if err != nil {
+		return err
+	}
+	matches, err := p.matchesInstalled(packageFiles)
+	if err != nil {
+		return err
 	}
 	if matches {
 		p.state.Phase = "verified_current"
 		if previousJournal.Phase == "applied" {
 			p.state = previousJournal
 		}
-		if e = p.save(); e != nil {
-			return e
+		err = p.save()
+		if err != nil {
+			return err
 		}
-		if e = p.writeReceipt(selected, currentHash); e != nil {
-			return e
+		err = p.writeReceipt(selected, currentHash, packageFiles)
+		if err != nil {
+			return err
 		}
 		console.New(display).Success("Already current (%s).", selected.Tag)
 		return nil
@@ -295,10 +248,13 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 	} else {
 		fmt.Fprintln(display, "Preparing application files...")
 	}
-	if e = p.apply(false); e != nil {
-		return e
+	err = p.apply(false)
+	if err != nil {
+		return err
 	}
-	if e = p.writeReceipt(selected, candidateHash); e != nil {
+	err = p.writeReceipt(selected, candidateHash, packageFiles)
+	if err != nil {
+		fmt.Fprintf(p.output(), "Saving release receipt: %v\n", err)
 		console.New(display).Warning("Application updated, but its release record could not be saved. See update.log.")
 	}
 	console.New(display).Success("Updated to %s. Previous version available via updater-rollback.cmd.", selected.Tag)
@@ -307,20 +263,22 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 func (p *Engine) Restore(display io.Writer) error {
 	fmt.Fprintf(display, "%s\nRestoring the previous runtime...\n", p.policy.Name)
 	if p.state.Phase == "swapping" || p.state.Phase == "old_moved" || p.state.Phase == "rolling_back" {
-		if e := p.recover(); e != nil {
-			return e
+		err := p.recover()
+		if err != nil {
+			return err
 		}
 	}
-	if e := p.rollback(); e != nil {
-		return e
+	err := p.rollback()
+	if err != nil {
+		return err
 	}
 	if p.Adapter.Version.Kind == "artifact-sha256" {
 		console.New(display).Success("Previous application restored. External data kept at its current state.")
 		return nil
 	}
-	value, e := executableVersion(filepath.Join(p.runtime(), p.policy.Executable))
-	if e != nil {
-		return e
+	value, err := p.fileVersion(filepath.Join(p.runtime(), p.policy.Executable))
+	if err != nil {
+		return err
 	}
 	console.New(display).Success("Restored %s. External data kept at its current state.", value)
 	return nil
@@ -347,7 +305,8 @@ func (p *Engine) mergeCompanions(candidate string, archives []string) error {
 		if size > 2<<30 {
 			return errors.New("combined package exceeds 2 GiB")
 		}
-		if err = files.ExtractLimit(archive, candidate, uint64((2<<30)-size)); err != nil {
+		err = files.ExtractLimit(archive, candidate, uint64((2<<30)-size))
+		if err != nil {
 			return fmt.Errorf("cannot merge companion archive: %w", err)
 		}
 	}

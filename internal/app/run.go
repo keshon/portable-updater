@@ -79,16 +79,16 @@ func run(args []string, stdout, stderr io.Writer, executable string, input io.Re
 	if e != nil {
 		return e
 	}
-	project, e := updater.New(configuration)
-	if e != nil {
-		return e
-	}
 	// Windows locks are released by the OS even if this process is interrupted.
 	unlock, e := platform.LockUpdater(filepath.Join(configuration.Home, "updater.lock"))
 	if e != nil {
 		return e
 	}
 	defer unlock()
+	project, e := updater.New(configuration)
+	if e != nil {
+		return e
+	}
 	log, e := openLog(configuration.Work)
 	if e != nil {
 		return e
@@ -106,6 +106,10 @@ func run(args []string, stdout, stderr io.Writer, executable string, input io.Re
 		e = project.Update(ctx, display)
 	}
 	if e != nil {
+		var detailed interface{ LogDetails() string }
+		if errors.As(e, &detailed) {
+			fmt.Fprintln(log, detailed.LogDetails())
+		}
 		fmt.Fprintln(log, "ERROR:", e)
 		return fmt.Errorf("%w (log: %s)", e, filepath.Join(configuration.Work, "update.log"))
 	}

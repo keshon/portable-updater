@@ -7,7 +7,7 @@ Portable Updater maintains an existing application runtime inside a portable con
 - Windows x64 and a writable container directory.
 - An existing runtime matching an [included adapter](../README.md#included-adapters), with its portable mode and user-data paths already configured.
 - Network access to the adapter's release service and download host.
-- A patched Go toolchain on Windows x64 to build from source; the module recommends Go 1.27.3 and has a Go 1.25 language floor. The resulting updater needs no installed Go, Python, PowerShell or 7-Zip.
+- A patched Go toolchain on Windows x64 to build from source; the module recommends Go 1.27.4 and has a Go 1.25 language floor. The resulting updater needs no installed Go, Python, PowerShell or 7-Zip.
 
 The target application still has its own OS, hardware and driver requirements. Close it before updating or restoring its runtime.
 
@@ -97,7 +97,7 @@ The RPCS3 and Dolphin mappings are declared in their adapters using the generic 
 
 ### Adapter-specific setup
 
-- **llama.cpp:** the CUDA 13.4 Windows x64 profile uses the `nightly` channel and updates the application ZIP together with its CUDA runtime ZIP from the same release. The runtime folder is `llama`; keep model files, launch scripts and benchmark results outside it. Tagged stable releases currently link to nightly builds rather than supplying the selected Windows archives. This profile does not install GPU drivers or alter model launch arguments.
+- **llama.cpp:** the CUDA 13.5 Windows x64 profile uses the `nightly` channel and updates the application ZIP together with its CUDA runtime ZIP from the same release. The runtime folder is `llama`; keep model files, launch scripts and benchmark results outside it. Tagged stable releases currently link to nightly builds rather than supplying the selected Windows archives. This profile does not install GPU drivers or alter model launch arguments.
 
 - **shadPS4:** the adapter targets the emulator core in the configured version directory. The launcher GUI is separate.
 - **KoboldCpp:** use the existing `extracted` directory as the runtime and launch `extracted/koboldcpp-launcher.exe` from model scripts. Keep models, user configuration and server data outside that directory. The example snapshots no data and does not configure model paths. The adapter selects the standard CUDA executable.
@@ -106,7 +106,7 @@ The RPCS3 and Dolphin mappings are declared in their adapters using the generic 
 
 Close the application, then double-click `updater-update.cmd`. The updater checks the release, retains resumable downloads, validates a candidate, snapshots configured data and copies protected runtime-local settings before replacing the runtime.
 
-Windows file-version adapters keep an equal or newer installed version. Receipt-based adapters compare release metadata and the installed entry-point hash; without a matching receipt, a check may download and prepare the package before deciding it is already current.
+The updater compares release metadata and hashes of installed package files, excluding preserved settings. Missing or modified files trigger package verification and replacement. A missing receipt, or an older receipt containing only the entry-point hash, requires one full package check before recording file hashes; an unchanged runtime keeps its existing rollback. Windows file-version adapters never downgrade a newer installed version and report missing required files instead of downgrading to repair them.
 
 After a successful update, launch the application normally and verify the operation that matters for that installation: load and save a game, open a document, or start the intended model. Package validation does not establish application or data-format compatibility.
 
@@ -150,7 +150,7 @@ Save snapshots are separate backup copies; rollback does not restore them automa
 | Location | Contents and lifetime |
 | --- | --- |
 | `update.json`, `adapters/`, `schemas/` under `util/portable-update` | Operator configuration and definitions; retain them with the updater |
-| `util/portable-update/state/installed.json` | Generated receipt for release/hash checks |
+| `util/portable-update/state/installed.json` | Generated release receipt and package-file hashes; preserved settings are excluded |
 | `util/portable-update/state/update-state.json` | Generated transaction journal used for recovery and rollback |
 | `util/portable-update/updater.lock` | Persistent lock file; the OS releases its lock handle when the process exits, including after a crash |
 | `tmp/portable-update/cache` | Downloads and retained ranges |
@@ -165,7 +165,7 @@ Keep the journal and retained folders together during recovery. Do not remove th
 
 GitHub and Forgejo package selection normally requires a published SHA-256. The explicit `when-published` policy allows an absent publisher digest; HTTPS delivery, archive checks and candidate validation still apply. A locally recorded cache hash detects changes on reuse and does not authenticate the publisher. RPCS3 requires its official feed's checksum; the Dolphin adapter explicitly permits its feed to omit a package digest.
 
-Archive packages use ZIP/7z extraction. Repository adapters may declare required companion archives from the same release. Each archive follows the checksum policy; companions are extracted into the staged application, cannot overwrite existing package files, and share a combined 2 GiB unpacked limit. The previous application is kept until all required contents validate. The `executable-unpack` format requires a published SHA-256, then runs the downloaded Windows x64 executable with the adapter's argument list in a separate temporary directory. The `{destination}` placeholder is replaced with the updater-owned extraction path, and no shell is used. KoboldCpp supplies `--unpack` through its adapter. Its Python runtime is bundled. This runs upstream code with the updater process's permissions; the working directory is not an OS sandbox. The extracted package is validated before staging. A timeout stops the direct unpack executable; descendant-process termination is not guaranteed.
+Archive packages use ZIP/7z extraction. Repository adapters may declare required companion archives from the same release. Each archive follows the checksum policy; companions are extracted into the staged application, cannot overwrite existing package files, and share a combined 2 GiB unpacked limit. The previous application is kept until all required contents validate. The `executable-unpack` format requires a published SHA-256, then runs the downloaded Windows x64 executable with the adapter's argument list in a separate temporary directory. The `{destination}` placeholder is replaced with the updater-owned extraction path, and no shell is used. KoboldCpp supplies `--unpack` through its adapter. Its Python runtime is bundled. This runs upstream code with the updater process's permissions; the working directory is not an OS sandbox. The extracted package is validated before staging. The unpacker starts inside a Windows Job Object before its code runs. Cancellation, timeout or normal completion terminates remaining descendants and waits for the process tree before package validation continues.
 
 ## Troubleshooting
 
@@ -175,7 +175,7 @@ Archive packages use ZIP/7z extraction. Repository adapters may declare required
 | An active process blocks replacement | Close the application, including background instances, then rerun the updater. It does not terminate them for you. |
 | A required portable setting is missing | Check `required_state` in the selected adapter and confirm that portable mode was configured in the active runtime. Restore or configure the actual setting before retrying. |
 | Download fails or is interrupted | Read the log and check network access. Rerun to reuse retained ranges; incomplete downloads do not replace the runtime. |
-| No matching package, ambiguous package, or missing checksum | Check the adapter, channel and upstream release assets. Keep the current runtime; a changed upstream format may need an adapter or provider change. |
+| No matching package, ambiguous package, or missing checksum | Check `update.log` for the repository, channel, asset expressions and a bounded release/asset inventory. A changed upstream format may need an adapter change; keep the current runtime until selection is resolved. |
 | Snapshot exceeds the size limit | Review `saves` for models, caches or whole libraries. Keep only the intended save/configuration paths. |
 | Update or rollback was interrupted | Rerun the updater with the journal and temporary workspace intact. Recognizable swap states are recovered automatically. |
 | Recovery reports an ambiguous layout | Stop and preserve the journal, log and all retained runtime folders. Compare their paths and contents before any manual restoration; deleting the journal does not resolve which copy is valid. |

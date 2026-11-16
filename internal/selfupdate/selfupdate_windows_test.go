@@ -21,7 +21,6 @@ import (
 
 	bundle "github.com/keshon/portable-updater"
 	"github.com/keshon/portable-updater/internal/files"
-	"github.com/keshon/portable-updater/internal/httpx"
 	"github.com/keshon/portable-updater/internal/platform"
 )
 
@@ -278,18 +277,12 @@ func TestVerifiedReleaseThroughHelperHandoff(t *testing.T) {
 	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
 	}
-	previousTransport, previousClient := http.DefaultTransport, httpx.Client
-	http.DefaultTransport = transport
-	httpx.Client = &http.Client{Transport: transport}
-	defer func() {
-		http.DefaultTransport = previousTransport
-		httpx.Client = previousClient
-		transport.CloseIdleConnections()
-	}()
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport}
 	var output bytes.Buffer
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := Start(ctx, target, "dev", &output); err != nil {
+	if err := start(ctx, target, "dev", &output, client); err != nil {
 		t.Fatal(err)
 	}
 	var stage string

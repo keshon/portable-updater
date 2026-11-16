@@ -2,7 +2,7 @@
   "$schema": "../schemas/adapter.schema.json",
   "schema": 1,
   "id": "llamacpp-cuda-windows-x64",
-  "display_name": "llama.cpp (CUDA 13.4)",
+  "display_name": "llama.cpp (CUDA 13.5)",
   "platform": "windows",
   "architecture": "amd64",
   "executable": "llama-server.exe",
@@ -12,9 +12,9 @@
   "source": {
     "provider": "github",
     "repository": "ggml-org/llama.cpp",
-    "asset_pattern": "^llama-b[0-9]+-bin-win-cuda-13\\.4-x64\\.zip$",
+    "asset_pattern": "^llama-b[0-9]+-bin-win-cuda-13\\.5-x64\\.zip$",
     "companion_patterns": [
-      "^cudart-llama-bin-win-cuda-13\\.4-x64\\.zip$"
+      "^cudart-llama-bin-win-cuda-13\\.5-x64\\.zip$"
     ]
   },
   "preserve": [],

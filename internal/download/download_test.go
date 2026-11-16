@@ -22,16 +22,16 @@ import (
 func TestParallelRangesAssembledInOrder(t *testing.T) {
 	data := []byte("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
 	var calls atomic.Int32
-	server := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+	server, downloader := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		var start, end int
 		fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-%d", &start, &end)
 		time.Sleep(time.Duration((start/4)%4) * time.Millisecond)
 		serveRange(w, r, data)
 	})
-	downloadWorkers = 8
+	downloader.workers = 8
 	p := filepath.Join(t.TempDir(), "package.7z")
-	if e := Fetch(context.Background(), testAsset(data, server.URL), p, io.Discard); e != nil {
+	if e := downloader.Fetch(context.Background(), testAsset(data, server.URL), p, io.Discard); e != nil {
 		t.Fatal(e)
 	}
 	if read(t, p) != string(data) || calls.Load() < 8 {
@@ -46,7 +46,7 @@ func TestOversizedRangeDoesNotPoisonResume(t *testing.T) {
 	data := []byte("valid package")
 	var oversized atomic.Bool
 	oversized.Store(true)
-	server := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+	server, downloader := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if oversized.Load() {
 			w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", len(data)-1, len(data)))
 			w.WriteHeader(http.StatusPartialContent)
@@ -58,11 +58,11 @@ func TestOversizedRangeDoesNotPoisonResume(t *testing.T) {
 	})
 	p := filepath.Join(t.TempDir(), "package.zip")
 	asset := testAsset(data, server.URL)
-	if err := Fetch(context.Background(), asset, p, io.Discard); err == nil {
+	if err := downloader.Fetch(context.Background(), asset, p, io.Discard); err == nil {
 		t.Fatal("oversized body accepted")
 	}
 	oversized.Store(false)
-	if err := Fetch(context.Background(), asset, p, io.Discard); err != nil {
+	if err := downloader.Fetch(context.Background(), asset, p, io.Discard); err != nil {
 		t.Fatal("oversized response poisoned a later retry:", err)
 	}
 	if read(t, p) != string(data) {
@@ -73,7 +73,7 @@ func TestOversizedRangeDoesNotPoisonResume(t *testing.T) {
 func TestPartialRangeContinuesFromReceivedBytes(t *testing.T) {
 	data := []byte("01234567")
 	first := true
-	server := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+	server, downloader := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if first {
 			first = false
 			w.Header().Set("Content-Range", "bytes 0-3/8")
@@ -85,7 +85,7 @@ func TestPartialRangeContinuesFromReceivedBytes(t *testing.T) {
 		serveRange(w, r, data)
 	})
 	p := filepath.Join(t.TempDir(), "package.7z")
-	if e := Fetch(context.Background(), testAsset(data, server.URL), p, io.Discard); e != nil {
+	if e := downloader.Fetch(context.Background(), testAsset(data, server.URL), p, io.Discard); e != nil {
 		t.Fatal(e)
 	}
 	if read(t, p) != string(data) {
@@ -98,26 +98,13 @@ func testAsset(data []byte, url string) release.Asset {
 	return release.Asset{Name: "package.7z", URL: url, Digest: "sha256:" + hex.EncodeToString(h[:]), Size: int64(len(data))}
 }
 
-func testNetwork(t *testing.T, handler http.HandlerFunc) *httptest.Server {
+func testNetwork(t *testing.T, handler http.HandlerFunc) (*httptest.Server, *Downloader) {
 	t.Helper()
 	server := httptest.NewServer(handler)
-	testClient := server.Client()
-	oldChunk := downloadChunkBytes
-	oldFactory := downloadClientFactory
-	oldWorkers := downloadWorkers
-	downloadWorkers = 1
-	downloadClientFactory = func() *http.Client { return testClient }
-
-	testClient.Timeout = time.Second
-	downloadChunkBytes = 4
-	t.Cleanup(func() {
-
-		downloadChunkBytes = oldChunk
-		downloadClientFactory = oldFactory
-		downloadWorkers = oldWorkers
-		server.Close()
-	})
-	return server
+	client := server.Client()
+	client.Timeout = time.Second
+	t.Cleanup(server.Close)
+	return server, &Downloader{Client: client, workers: 1, chunkBytes: 4}
 }
 
 func serveRange(w http.ResponseWriter, r *http.Request, data []byte) {
@@ -132,7 +119,7 @@ func serveRange(w http.ResponseWriter, r *http.Request, data []byte) {
 func TestDownloadResumeRetryAndChecksum(t *testing.T) {
 	data := []byte("0123456789abcdef")
 	attempts := 0
-	server := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+	server, downloader := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		attempts++
 		if attempts == 1 {
 			w.WriteHeader(503)
@@ -143,13 +130,13 @@ func TestDownloadResumeRetryAndChecksum(t *testing.T) {
 	asset := testAsset(data, server.URL)
 	p := filepath.Join(t.TempDir(), "package.7z")
 	put(t, filepath.Join(p+".chunks", chunkName(downloadRange{0, 3})+".chunk"), string(data[:4]))
-	if e := Fetch(context.Background(), asset, p, io.Discard); e != nil {
+	if e := downloader.Fetch(context.Background(), asset, p, io.Discard); e != nil {
 		t.Fatal(e)
 	}
 	if read(t, p) != string(data) || attempts != 4 {
 		t.Fatalf("resume/retry failed; attempts=%d", attempts)
 	}
-	if e := Fetch(context.Background(), asset, p, io.Discard); e != nil {
+	if e := downloader.Fetch(context.Background(), asset, p, io.Discard); e != nil {
 		t.Fatal(e)
 	}
 	if attempts != 4 {
@@ -160,13 +147,13 @@ func TestDownloadResumeRetryAndChecksum(t *testing.T) {
 func TestDownloadRejectsWrongRangeAndChecksum(t *testing.T) {
 	data := []byte("01234567")
 	t.Run("wrong range", func(t *testing.T) {
-		server := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		server, downloader := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Range", "bytes 0-3/999")
 			w.WriteHeader(206)
 			w.Write([]byte("0123"))
 		})
 		p := filepath.Join(t.TempDir(), "package.7z")
-		if e := Fetch(context.Background(), testAsset(data, server.URL), p, io.Discard); e == nil {
+		if e := downloader.Fetch(context.Background(), testAsset(data, server.URL), p, io.Discard); e == nil {
 			t.Fatal("wrong range accepted")
 		}
 		if files.Exists(p) {
@@ -174,9 +161,9 @@ func TestDownloadRejectsWrongRangeAndChecksum(t *testing.T) {
 		}
 	})
 	t.Run("wrong digest", func(t *testing.T) {
-		server := testNetwork(t, func(w http.ResponseWriter, r *http.Request) { serveRange(w, r, []byte("abcdefgh")) })
+		server, downloader := testNetwork(t, func(w http.ResponseWriter, r *http.Request) { serveRange(w, r, []byte("abcdefgh")) })
 		p := filepath.Join(t.TempDir(), "package.7z")
-		if e := Fetch(context.Background(), testAsset(data, server.URL), p, io.Discard); e == nil {
+		if e := downloader.Fetch(context.Background(), testAsset(data, server.URL), p, io.Discard); e == nil {
 			t.Fatal("wrong digest accepted")
 		}
 		if files.Exists(p) {
@@ -186,16 +173,16 @@ func TestDownloadRejectsWrongRangeAndChecksum(t *testing.T) {
 }
 
 func TestStalledDownloadIsBounded(t *testing.T) {
-	server := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+	server, downloader := testNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Range", "bytes 0-3/4")
 		w.WriteHeader(206)
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 	})
-	downloadClientFactory().Timeout = 50 * time.Millisecond
+	downloader.Client.Timeout = 50 * time.Millisecond
 	p := filepath.Join(t.TempDir(), "package.7z")
 	start := time.Now()
-	if e := Fetch(context.Background(), testAsset([]byte("0123"), server.URL), p, io.Discard); e == nil {
+	if e := downloader.Fetch(context.Background(), testAsset([]byte("0123"), server.URL), p, io.Discard); e == nil {
 		t.Fatal("stall accepted")
 	}
 	if time.Since(start) > time.Second {

@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/keshon/portable-updater/internal/files"
-	"github.com/keshon/portable-updater/internal/httpx"
 	"github.com/keshon/portable-updater/internal/platform"
 )
 
@@ -32,7 +31,7 @@ type JSONFeed struct {
 	AllowedDownloadPrefixes []string          `json:"allowed_download_prefixes"`
 }
 
-type JSONFeedProvider struct{}
+type JSONFeedProvider struct{ Client *http.Client }
 
 func httpsURL(raw string) bool {
 	u, err := url.Parse(raw)
@@ -147,13 +146,15 @@ func field(value any, selector string) (string, error) {
 	return s, nil
 }
 
-func (JSONFeedProvider) Latest(ctx context.Context, s Source, channel string) (Selection, error) {
+func (p JSONFeedProvider) Latest(ctx context.Context, s Source, channel string) (Selection, error) {
 	if s.Provider != "json-feed" {
 		return Selection{}, errors.New("JSON feed provider requires a json-feed source")
 	}
 	if err := ValidateSource(s); err != nil {
 		return Selection{}, err
 	}
+	client, closeClient := releaseClient(p.Client)
+	defer closeClient()
 	f := s.Feed
 	endpoint, ok := f.Channels[channel]
 	if !ok {
@@ -161,7 +162,7 @@ func (JSONFeedProvider) Latest(ctx context.Context, s Source, channel string) (S
 	}
 	endpoint = strings.ReplaceAll(endpoint, "{os_version}", url.QueryEscape(platform.OSVersion()))
 	var document any
-	if err := metadata(ctx, endpoint, &document); err != nil {
+	if err := metadata(ctx, client, endpoint, &document); err != nil {
 		return Selection{}, err
 	}
 	tag, err := field(document, f.Version)
@@ -238,7 +239,7 @@ func (JSONFeedProvider) Latest(ctx context.Context, s Source, channel string) (S
 		if e != nil {
 			return Selection{}, e
 		}
-		response, e := httpx.Client.Do(req)
+		response, e := client.Do(req)
 		if e != nil {
 			return Selection{}, e
 		}

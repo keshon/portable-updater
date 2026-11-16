@@ -48,18 +48,16 @@ type Selection struct {
 type ReleaseProvider interface {
 	Latest(context.Context, Source, string) (Selection, error)
 }
-type GitHubProvider struct{}
+type GitHubProvider struct{ Client *http.Client }
 
-var providers = map[string]ReleaseProvider{"github": GitHubProvider{}, "forgejo": ForgejoProvider{}, "json-feed": JSONFeedProvider{}}
-
-func metadata(ctx context.Context, url string, target any) error {
+func metadata(ctx context.Context, client *http.Client, url string, target any) error {
 	req, e := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if e != nil {
 		return e
 	}
 	req.Header.Set("User-Agent", "PortableUpdaterPilot/0.1")
 	req.Header.Set("Accept", "application/vnd.github+json")
-	response, e := httpx.Client.Do(req)
+	response, e := client.Do(req)
 	if e != nil {
 		return e
 	}
@@ -71,23 +69,33 @@ func metadata(ctx context.Context, url string, target any) error {
 	decoder.UseNumber()
 	return decoder.Decode(target)
 }
-func (GitHubProvider) Latest(ctx context.Context, source Source, channel string) (Selection, error) {
+func (p GitHubProvider) Latest(ctx context.Context, source Source, channel string) (Selection, error) {
+	client, closeClient := releaseClient(p.Client)
+	defer closeClient()
 	var releases []Release
 	url := "https://api.github.com/repos/" + source.Repository + "/releases"
 	if channel == "stable" {
 		var r Release
-		if e := metadata(ctx, url+"/latest", &r); e != nil {
+		if e := metadata(ctx, client, url+"/latest", &r); e != nil {
 			return Selection{}, e
 		}
 		releases = []Release{r}
 	} else {
-		if e := metadata(ctx, url+"?per_page=30", &releases); e != nil {
+		if e := metadata(ctx, client, url+"?per_page=30", &releases); e != nil {
 			return Selection{}, e
 		}
 	}
 	return selectRelease(releases, source, channel)
 }
 func selectRelease(releases []Release, source Source, channel string) (Selection, error) {
+	selected, err := selectRepositoryRelease(releases, source, channel)
+	if err != nil {
+		return Selection{}, &SelectionError{cause: err, details: selectionDetails(releases, source, channel)}
+	}
+	return selected, nil
+}
+
+func selectRepositoryRelease(releases []Release, source Source, channel string) (Selection, error) {
 	pattern, e := regexp.Compile(source.AssetPattern)
 	if e != nil {
 		return Selection{}, e
@@ -141,13 +149,33 @@ func selectRelease(releases []Release, source Source, channel string) (Selection
 	return Selection{}, errors.New("no portable Windows package found for the configured channel")
 }
 
-func Supports(name string) bool { _, ok := providers[name]; return ok }
-func Lookup(name string) (ReleaseProvider, error) {
-	p, ok := providers[name]
-	if !ok {
-		return nil, fmt.Errorf("unsupported release provider: %s", name)
+func Supports(name string) bool {
+	switch name {
+	case "github", "forgejo", "json-feed":
+		return true
 	}
-	return p, nil
+	return false
+}
+
+func Lookup(name string) (ReleaseProvider, error) {
+	switch name {
+	case "github":
+		return GitHubProvider{}, nil
+	case "forgejo":
+		return ForgejoProvider{}, nil
+	case "json-feed":
+		return JSONFeedProvider{}, nil
+	}
+	return nil, fmt.Errorf("unsupported release provider: %s", name)
+}
+
+// A supplied client is borrowed; the provider closes only transports it creates.
+func releaseClient(client *http.Client) (*http.Client, func()) {
+	if client != nil {
+		return client, func() {}
+	}
+	client = httpx.NewClient()
+	return client, client.CloseIdleConnections
 }
 
 func validateRepositoryAsset(a Asset, source Source) error {

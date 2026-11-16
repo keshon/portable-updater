@@ -68,6 +68,7 @@ type Plan struct {
 	Profile  Profile
 	Instance config.Instance
 	assets   map[string][]byte
+	openFile func(string, int, os.FileMode) (*os.File, error)
 }
 
 // ErrSetupConflict identifies installation conflicts, not runtime path mistakes.
@@ -223,8 +224,6 @@ func (p *Plan) Paths() []string {
 	return paths
 }
 
-var openSetupFile = os.OpenFile
-
 // Install never replaces an existing file. On error it removes only the files
 // and empty directories created by this invocation, leaving application data alone.
 func (p *Plan) Install(executable string) (err error) {
@@ -299,7 +298,11 @@ func (p *Plan) Install(executable string) (err error) {
 			}
 			createdDirs = append(createdDirs, missing[i])
 		}
-		f, e := openSetupFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0755)
+		openFile := p.openFile
+		if openFile == nil {
+			openFile = os.OpenFile
+		}
+		f, e := openFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0755)
 		if e != nil {
 			return e
 		}

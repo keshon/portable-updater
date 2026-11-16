@@ -86,7 +86,7 @@ func (u *transaction) apply(skipSnapshot bool) error {
 			if e = os.MkdirAll(filepath.Dir(arch), 0755); e != nil {
 				return e
 			}
-			if e = renamePath(dst, arch); e != nil {
+			if e = u.rename(dst, arch); e != nil {
 				return e
 			}
 		}
@@ -117,7 +117,7 @@ func (u *transaction) apply(skipSnapshot bool) error {
 	if e = u.save(); e != nil {
 		return e
 	}
-	if e = renamePath(runtime, previous); e != nil {
+	if e = u.rename(runtime, previous); e != nil {
 		u.state.Phase = "staged"
 		_ = u.save()
 		return e
@@ -126,8 +126,8 @@ func (u *transaction) apply(skipSnapshot bool) error {
 	if e = u.save(); e != nil {
 		return fmt.Errorf("old runtime moved; rerun the updater to recover: %w", e)
 	}
-	if e = renamePath(stage, runtime); e != nil {
-		restore := renamePath(previous, runtime)
+	if e = u.rename(stage, runtime); e != nil {
+		restore := u.rename(previous, runtime)
 		if restore == nil {
 			u.state.Phase = "staged"
 			_ = u.save()

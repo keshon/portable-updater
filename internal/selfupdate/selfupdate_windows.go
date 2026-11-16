@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,6 +60,10 @@ func homeFor(executable string) (string, string, error) {
 // copy of the current updater. The helper waits for this process's lock and
 // executable to be released; no shell or installed runtime is involved.
 func Start(ctx context.Context, executable, current string, out io.Writer) error {
+	return start(ctx, executable, current, out, nil)
+}
+
+func start(ctx context.Context, executable, current string, out io.Writer, client *http.Client) error {
 	root, home, err := homeFor(executable)
 	if err != nil {
 		return err
@@ -70,7 +75,8 @@ func Start(ctx context.Context, executable, current string, out io.Writer) error
 	defer unlock()
 	fmt.Fprintln(out, "Checking for Portable Updater releases...")
 	source := release.Source{Provider: "github", Repository: "keshon/portable-updater", AssetPattern: `^portable-updater-v[0-9]+\.[0-9]+\.[0-9]+-windows-x64\.zip$`}
-	selected, err := (release.GitHubProvider{}).Latest(ctx, source, "stable")
+	provider := release.GitHubProvider{Client: client}
+	selected, err := provider.Latest(ctx, source, "stable")
 	if err != nil {
 		return fmt.Errorf("could not find a published Portable Updater release: %w", err)
 	}
@@ -93,7 +99,8 @@ func Start(ctx context.Context, executable, current string, out io.Writer) error
 		return err
 	}
 	archive := filepath.Join(stage, selected.Asset.Name)
-	if err = download.Fetch(ctx, selected.Asset, archive, out); err != nil {
+	downloader := download.Downloader{Client: client}
+	if err = downloader.Fetch(ctx, selected.Asset, archive, out); err != nil {
 		return err
 	}
 	packageDir := filepath.Join(stage, "package")

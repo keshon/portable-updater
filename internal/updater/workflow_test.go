@@ -68,25 +68,22 @@ func TestFailedUpdateRetainsEarlierRollback(t *testing.T) {
 			if failure == "preservation" {
 				u.policy.Preserve = []string{"config/settings.ini"}
 			}
-			originalVersion := executableVersion
-			t.Cleanup(func() { executableVersion = originalVersion })
-			executableVersion = func(path string) (string, error) {
+			version := func(path string) (string, error) {
 				if files.Within(u.runtime(), path) {
 					return "2.0.0", nil
 				}
 				return "3.0.0", nil
 			}
-			originalRename := renamePath
-			t.Cleanup(func() { renamePath = originalRename })
+			originalRename := os.Rename
 			if failure == "swap" {
-				renamePath = func(from, to string) error {
+				u.renamePath = func(from, to string) error {
 					if to == u.runtime() && strings.Contains(filepath.Base(from), ".next-") {
 						return fmt.Errorf("injected swap failure")
 					}
 					return originalRename(from, to)
 				}
 			}
-			project := Engine{transaction: u, provider: provider, Adapter: adapter, Instance: config.Instance{Channel: "stable"}}
+			project := Engine{transaction: u, provider: provider, executableVersion: version, Adapter: adapter, Instance: config.Instance{Channel: "stable"}}
 			if err := project.Update(context.Background(), io.Discard); err == nil {
 				t.Fatal("failure was ignored")
 			}
@@ -123,10 +120,20 @@ func (p *fixedProvider) Latest(context.Context, release.Source, string) (release
 func TestAlreadyCurrentDoesNotDownloadOrSwap(t *testing.T) {
 	u, _ := fixture(t)
 	provider := &fixedProvider{selection: release.Selection{Tag: "v2.9.146"}}
-	originalVersion := executableVersion
-	executableVersion = func(string) (string, error) { return "2.9.146.0", nil }
-	t.Cleanup(func() { executableVersion = originalVersion })
-	project := Engine{provider: provider, transaction: u, Instance: config.Instance{Channel: "nightly"}, Adapter: config.Adapter{Source: release.Source{Provider: "fixture"}}}
+	version := func(string) (string, error) { return "2.9.146.0", nil }
+	project := Engine{executableVersion: version, provider: provider, transaction: u, Instance: config.Instance{Channel: "nightly"}, Adapter: config.Adapter{Source: release.Source{Provider: "fixture"}}}
+	hashes, err := project.packageHashes(u.runtime())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash, err := files.Digest(filepath.Join(u.runtime(), "emu.exe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = project.writeReceipt(provider.selection, hash, hashes)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if e := project.Update(context.Background(), io.Discard); e != nil {
 		t.Fatal(e)
 	}
@@ -142,12 +149,10 @@ func TestProviderCannotBypassRequiredChecksumPolicy(t *testing.T) {
 	for _, policy := range []string{"", "required"} {
 		t.Run("policy-"+policy, func(t *testing.T) {
 			u, _ := fixture(t)
-			original := executableVersion
-			t.Cleanup(func() { executableVersion = original })
-			executableVersion = func(string) (string, error) { return "1.0.0", nil }
+			version := func(string) (string, error) { return "1.0.0", nil }
 			provider := &fixedProvider{selection: release.Selection{Tag: "v2.0.0", Asset: release.Asset{Name: "package.zip", URL: "https://example.invalid/package.zip", Size: 10}}}
 			adapter := config.Adapter{Source: release.Source{Checksum: policy}}
-			project := Engine{transaction: u, provider: provider, Adapter: adapter, Instance: config.Instance{Channel: "stable"}}
+			project := Engine{transaction: u, executableVersion: version, provider: provider, Adapter: adapter, Instance: config.Instance{Channel: "stable"}}
 			if err := project.Update(context.Background(), io.Discard); err == nil || !strings.Contains(err.Error(), "checksum policy") {
 				t.Fatal("provider bypassed integrity policy:", err)
 			}
@@ -159,10 +164,8 @@ func TestProviderCannotBypassRequiredChecksumPolicy(t *testing.T) {
 }
 func TestCandidateWrongVersionRefused(t *testing.T) {
 	u, _ := fixture(t)
-	original := executableVersion
-	executableVersion = func(string) (string, error) { return "2.8.1.0", nil }
-	t.Cleanup(func() { executableVersion = original })
-	project := Engine{transaction: u, Adapter: config.Adapter{RequiredPackage: []string{"emu.exe"}}}
+	version := func(string) (string, error) { return "2.8.1.0", nil }
+	project := Engine{transaction: u, executableVersion: version, Adapter: config.Adapter{RequiredPackage: []string{"emu.exe"}}}
 	expected, _ := parseVersion("2.9.146")
 	if e := project.validateCandidate(u.runtime(), expected); e == nil {
 		t.Fatal("wrong executable version accepted")

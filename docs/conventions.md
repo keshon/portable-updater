@@ -2,7 +2,7 @@
 
 ## Build and checks
 
-Use a patched Go toolchain on Windows x64. The module language floor is Go 1.25; `go.mod` recommends Go 1.27.3, which Go can download automatically. Dependencies are pinned in `go.mod` and `go.sum`. Run these commands from the repository root:
+Use a patched Go toolchain on Windows x64. The module language floor is Go 1.25; `go.mod` recommends Go 1.27.4, which Go can download automatically. Dependencies are pinned in `go.mod` and `go.sum`. Run these commands from the repository root:
 
 ```cmd
 build.cmd
@@ -15,7 +15,7 @@ The default command builds `portable-update.exe` with `CGO_ENABLED=0`. `check` r
 go build -trimpath -ldflags="-s -w" -o portable-update.exe ./cmd/portable-updater
 ```
 
-[Windows CI](../.github/workflows/test.yml) runs `go test -timeout 2m ./...`, `go vet ./...`, a vulnerability scan with `govulncheck`, and an executable build on pushes and pull requests. Formatting is a contributor practice; that workflow has no formatting check.
+[Windows CI](../.github/workflows/test.yml) runs `go test -timeout 2m ./...`, `go vet ./...`, a vulnerability scan with `govulncheck`, an executable build, packaging and an extracted-release smoke check on pushes and pull requests. Formatting is a contributor practice; that workflow has no formatting check.
 
 ## Source layout
 
@@ -23,6 +23,7 @@ go build -trimpath -ldflags="-s -w" -o portable-update.exe ./cmd/portable-update
 | --- | --- |
 | `cmd/portable-updater` | Thin executable entry point |
 | `cmd/package` | Release ZIP and checksum packaging |
+| `cmd/smoke` | Extracted-release checks against a disposable synthetic runtime |
 | `bundle.go` | Embedded canonical distribution assets |
 | `internal` | Implementation packages and their tests |
 | `adapters` | Reusable application definitions |
@@ -82,7 +83,7 @@ Ordinary tests use fixtures. To resolve the official RPCS3 and Dolphin feeds wit
 
 ## Verification for changes
 
-Automated tests cover the setup review/edit flow, ambiguous and custom layouts, cancellation, plain/color output separation, download retry/resume, ranges and digests, release/version decisions, path and archive boundaries, locking, preservation, rollback and interrupted swaps. Executable-unpack tests substitute a runner with fixture arguments; they do not download or execute a live release in CI.
+Automated tests cover the setup review/edit flow, ambiguous and custom layouts, cancellation, plain/color output separation, download retry/resume, ranges and digests, release/version decisions, path and archive boundaries, locking, preservation, rollback and interrupted swaps. Executable-unpack tests substitute an instance-owned runner with fixture arguments. Platform tests also run a child-spawning fixture to verify process-tree cancellation and waiting, command output, Unicode environment values and nonzero exits. Receipt tests repair missing and modified package files without replacing preserved settings. These checks do not download or execute a live application release in CI.
 
 For an adapter or package-format change, also use a disposable copy of a representative container:
 
@@ -100,8 +101,6 @@ Follow the repository copy of the [shared documentation skill](../.agents/skills
 
 No README generator or documentation-specific CI check is currently configured here. Verify relative links, heading fragments, commands and source-backed claims when editing documentation. Reuse the shared pattern without importing another project's generators or convention-test machinery.
 
-The dated [application audit](internal/app-audit-2026-11-05.md) records the November 2026 review, verification scope and remaining findings. Current behavior belongs in the operating and architecture guides.
-
 ## Release packaging and demos
 
 Build a versioned executable from the repository root, then package it:
@@ -113,6 +112,14 @@ go run ./cmd/package -version v0.1.0
 
 Set `CGO_ENABLED=0` for release builds. The packager verifies the executable entry point and reported version before writing a ZIP, `SHA256SUMS.txt` and release-note text under ignored `dist`. It refuses to overwrite an existing ZIP. Use a fresh output directory with `-out` for another candidate build.
 
-The [release workflow](../.github/workflows/release.yml) tests, vets, scans vulnerabilities, builds and packages on Windows. A `v*` tag publishes a GitHub release from that tag after checks pass. Manual dispatch builds an artifact only. Confirm the source revision, archive contents, checksum and extracted executable's version before publishing a tag. Test first-time setup from an extracted archive as well as updating an existing container.
+The [release workflow](../.github/workflows/release.yml) tests, vets, scans vulnerabilities, builds, packages and verifies the extracted ZIP on Windows. A `v*` tag publishes a GitHub release from that tag after checks pass. Manual dispatch builds an artifact only. Confirm the source revision, archive contents, checksum and extracted executable's version before publishing a tag. Test first-time setup from an extracted archive as well as updating an existing container.
 
 README examples should show actual console output or direct recordings of the application. Do not render logs inside an invented interface. Keep verification summaries separate from program output, and distinguish captured output from manual annotations.
+
+Run the same extracted-release check locally after packaging:
+
+```cmd
+go run ./cmd/smoke -archive dist/portable-updater-v0.1.0-windows-x64.zip -version v0.1.0
+```
+
+The check uses a synthetic Windows x64 runtime under a temporary path with spaces. It verifies version/help, cancellation without writes, setup without an update, original-file hashes and repeated setup without changes. It does not run model inference or emulator workloads.

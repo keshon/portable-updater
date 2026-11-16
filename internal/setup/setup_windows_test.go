@@ -119,10 +119,9 @@ func TestSetupFailureRemovesOnlyOwnFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	original := openSetupFile
-	t.Cleanup(func() { openSetupFile = original })
+	original := os.OpenFile
 	calls := 0
-	openSetupFile = func(path string, flags int, mode os.FileMode) (*os.File, error) {
+	p.openFile = func(path string, flags int, mode os.FileMode) (*os.File, error) {
 		calls++
 		if calls == 4 {
 			return nil, errors.New("disk failure")
@@ -228,10 +227,9 @@ func TestSetupFromExecutableInFinalDirectory(t *testing.T) {
 					t.Fatalf("%v: %s", err, output.String())
 				}
 			case "failure":
-				original := openSetupFile
-				t.Cleanup(func() { openSetupFile = original })
+				original := os.OpenFile
 				calls := 0
-				openSetupFile = func(path string, flags int, mode os.FileMode) (*os.File, error) {
+				plan.openFile = func(path string, flags int, mode os.FileMode) (*os.File, error) {
 					calls++
 					if calls == 3 {
 						return nil, errors.New("injected failure")
