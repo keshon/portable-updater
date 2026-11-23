@@ -26,6 +26,7 @@ To update an installed copy of Portable Updater itself, run `portable-update.exe
 
 | Application | Adapter | Container example |
 | --- | --- | --- |
+| Blender | [blender-windows.json](adapters/blender-windows.json) | [blender.json](examples/blender.json) |
 | DuckStation | [duckstation-windows.json](adapters/duckstation-windows.json) | [duckstation.json](examples/duckstation.json) |
 | llama.cpp (CUDA 13.5) | [llamacpp-windows.json](adapters/llamacpp-windows.json) | [llamacpp.json](examples/llamacpp.json) |
 | KoboldCpp (CUDA) | [koboldcpp-windows.json](adapters/koboldcpp-windows.json) | [koboldcpp.json](examples/koboldcpp.json) |

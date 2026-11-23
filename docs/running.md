@@ -92,10 +92,13 @@ Use the matching example's channel unless a different track is needed. Accepted 
 | Forgejo / Codeberg | Service's latest release, excluding prereleases | Newest matching prerelease among the fetched releases | Service's latest release; no prerelease filter |
 | JSON feed: RPCS3 adapter | Official latest Windows build | Same feed | Same feed |
 | JSON feed: Dolphin adapter | `beta` feed | `dev` feed | `beta` feed |
+| JSON feed: Blender adapter | Highest numeric version marked `stable`, Windows x64 ZIP | Not configured | Not configured |
 
 The RPCS3 and Dolphin mappings are declared in their adapters using the generic JSON-feed provider. When upgrading an existing updater to this format, replace its binary and selected adapter together; older provider names are no longer accepted. Keep the instance configuration and generated state.
 
 ### Adapter-specific setup
+
+- **Blender:** the profile reads Blender's official build-listing API v2, filters Windows x64 ZIPs marked `stable`, and requires the published checksum. Alpha and release-candidate builds are excluded. It follows the highest stable version across release series, including upgrades from LTS to a newer series. The runtime folder is `blender`; a runtime-local `portable` directory is preserved if present. Setup does not relocate Windows-profile preferences or add-ons. External preferences remain where Blender already stores them; a new series may offer to import the earlier version's settings.
 
 - **llama.cpp:** the CUDA 13.5 Windows x64 profile uses the `nightly` channel and updates the application ZIP together with its CUDA runtime ZIP from the same release. The runtime folder is `llama`; keep model files, launch scripts and benchmark results outside it. Tagged stable releases currently link to nightly builds rather than supplying the selected Windows archives. This profile does not install GPU drivers or alter model launch arguments.
 

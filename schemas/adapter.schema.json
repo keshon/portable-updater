@@ -136,7 +136,7 @@
             },
             "asset": {
               "type": "string",
-              "pattern": "^/(?:[^~]|~[01])*$"
+              "pattern": "^(?:/(?:[^~]|~[01])*)?$"
             },
             "url": {
               "type": "string",
@@ -173,6 +173,14 @@
                 "type": "string",
                 "pattern": "^https://[^?#]+/$"
               }
+            },
+            "version_from_asset": {
+              "type": "boolean",
+              "default": false
+            },
+            "select_latest_version": {
+              "type": "boolean",
+              "default": false
             }
           },
           "oneOf": [
@@ -199,6 +207,30 @@
                 "required": [
                   "size"
                 ]
+              }
+            }
+          ],
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "select_latest_version"
+                ],
+                "properties": {
+                  "select_latest_version": {
+                    "const": true
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "version_from_asset"
+                ],
+                "properties": {
+                  "version_from_asset": {
+                    "const": true
+                  }
+                }
               }
             }
           ]

@@ -1,0 +1,8 @@
+{
+  "schema": 2,
+  "name": "Blender",
+  "adapter": "adapters/blender-windows.json",
+  "runtime": "blender",
+  "channel": "stable",
+  "saves": []
+}

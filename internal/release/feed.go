@@ -17,10 +17,14 @@ import (
 )
 
 // JSONFeed describes a single release document. Selectors are JSON Pointers;
-// version and updated_at are document-relative, asset fields are asset-relative.
+// Version is document-relative unless VersionFromAsset is set. UpdatedAt is
+// document-relative; other asset fields are asset-relative. An empty Asset
+// pointer selects the document root.
 type JSONFeed struct {
 	Channels                map[string]string `json:"channels"`
 	Version                 string            `json:"version"`
+	VersionFromAsset        bool              `json:"version_from_asset,omitempty"`
+	SelectLatestVersion     bool              `json:"select_latest_version,omitempty"`
 	UpdatedAt               string            `json:"updated_at,omitempty"`
 	Asset                   string            `json:"asset"`
 	Match                   map[string]string `json:"match,omitempty"`
@@ -80,8 +84,11 @@ func ValidateSource(s Source) error {
 			return errors.New("invalid HTTPS feed endpoint or placeholder")
 		}
 	}
-	if !validPointer(f.Version) || !validPointer(f.Asset) || !validPointer(f.URL) {
+	if !validPointer(f.Version) || (f.Asset != "" && !validPointer(f.Asset)) || !validPointer(f.URL) {
 		return errors.New("feed requires version, asset and URL JSON Pointers")
+	}
+	if f.SelectLatestVersion && !f.VersionFromAsset {
+		return errors.New("latest-version selection requires asset-relative versions")
 	}
 	for _, p := range []string{f.UpdatedAt, f.Size, f.SHA256} {
 		if p != "" && !validPointer(p) {
@@ -112,6 +119,9 @@ func ValidateSource(s Source) error {
 }
 
 func pointer(value any, selector string) (any, bool) {
+	if selector == "" {
+		return value, true
+	}
 	if !validPointer(selector) {
 		return nil, false
 	}
@@ -165,10 +175,6 @@ func (p JSONFeedProvider) Latest(ctx context.Context, s Source, channel string) 
 	if err := metadata(ctx, client, endpoint, &document); err != nil {
 		return Selection{}, err
 	}
-	tag, err := field(document, f.Version)
-	if err != nil {
-		return Selection{}, err
-	}
 	selected, ok := pointer(document, f.Asset)
 	if !ok {
 		return Selection{}, errors.New("feed asset selector did not resolve")
@@ -191,10 +197,25 @@ func (p JSONFeedProvider) Latest(ctx context.Context, s Source, channel string) 
 			matches = append(matches, candidate)
 		}
 	}
+	var err error
+	if f.SelectLatestVersion && len(matches) > 0 {
+		matches, err = latestVersionMatches(matches, f.Version)
+		if err != nil {
+			return Selection{}, err
+		}
+	}
 	if len(matches) != 1 {
 		return Selection{}, fmt.Errorf("feed asset selection matched %d entries; expected one", len(matches))
 	}
 	asset := matches[0]
+	versionDocument := document
+	if f.VersionFromAsset {
+		versionDocument = asset
+	}
+	tag, err := field(versionDocument, f.Version)
+	if err != nil {
+		return Selection{}, err
+	}
 	download, err := field(asset, f.URL)
 	if err != nil {
 		return Selection{}, err
@@ -266,4 +287,58 @@ func (p JSONFeedProvider) Latest(ctx context.Context, s Source, channel string) 
 		return Selection{}, errors.New("feed package size is outside limits")
 	}
 	return result, nil
+}
+
+// latestVersionMatches keeps all ties so duplicate packages remain ambiguous.
+// Only dotted numeric versions are accepted; prereleases belong in feed filters.
+func latestVersionMatches(candidates []any, selector string) ([]any, error) {
+	var selected []any
+	var best []string
+	numericVersion := regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)*$`)
+	for _, candidate := range candidates {
+		version, err := field(candidate, selector)
+		if err != nil {
+			return nil, err
+		}
+		if !numericVersion.MatchString(version) {
+			return nil, fmt.Errorf("latest-version selection requires a dotted numeric version, got %q", version)
+		}
+		parts := strings.Split(version, ".")
+		comparison := 1
+		if best != nil {
+			comparison = compareNumericParts(parts, best)
+		}
+		if comparison > 0 {
+			best = parts
+			selected = []any{candidate}
+		} else if comparison == 0 {
+			selected = append(selected, candidate)
+		}
+	}
+	return selected, nil
+}
+
+func compareNumericParts(a, b []string) int {
+	for i := 0; i < max(len(a), len(b)); i++ {
+		x, y := "", ""
+		if i < len(a) {
+			x = strings.TrimLeft(a[i], "0")
+		}
+		if i < len(b) {
+			y = strings.TrimLeft(b[i], "0")
+		}
+		if len(x) > len(y) {
+			return 1
+		}
+		if len(x) < len(y) {
+			return -1
+		}
+		if x > y {
+			return 1
+		}
+		if x < y {
+			return -1
+		}
+	}
+	return 0
 }

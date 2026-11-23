@@ -57,9 +57,10 @@ Use `source.provider: "json-feed"` for a single release document. The [RPCS3 ada
 | `source.feed` field | Contract |
 | --- | --- |
 | `channels` | Explicit `stable`, `latest` and/or `nightly` HTTPS endpoints; undefined channels fail. `{os_version}` expands to the URL-escaped Windows version. No other placeholders are supported. |
-| `version`, `updated_at` | Document-relative JSON Pointers; version is required, updated identity is optional. Selected values must be nonempty strings. |
-| `asset` | Document-relative JSON Pointer to an object or artifact array. |
-| `match` | Asset-relative JSON Pointers mapped to exact string values. All predicates must match; exactly one artifact must remain. |
+| `version`, `updated_at` | Document-relative JSON Pointers; version is required, updated identity is optional. Selected values must be nonempty strings. `version_from_asset: true` makes only the version pointer relative to the selected artifact. |
+| `asset` | Document-relative JSON Pointer to an object or artifact array; `""` selects the document root. |
+| `match` | Asset-relative JSON Pointers mapped to exact string values. All predicates must match. |
+| `select_latest_version` | Optional `true` ranks matching artifacts by dotted numeric `version`, requiring `version_from_asset: true`. The highest version must be unique; ties fail. Without ranking, exactly one artifact must match. |
 | `url` | Asset-relative JSON Pointer to a package HTTPS URL. Its basename supplies the filename. |
 | `size` / `size_from_head` | Exactly one source: an asset-relative pointer to an integer byte count, or `true` to request Content-Length with HEAD. Size must be positive and at most 2 GiB. |
 | `sha256` | Optional asset-relative pointer to 64 hexadecimal digits. Required unless `source.checksum` explicitly permits an unpublished digest. When declared, a missing or malformed value fails even with that policy. |
@@ -67,7 +68,7 @@ Use `source.provider: "json-feed"` for a single release document. The [RPCS3 ada
 
 Pointers use JSON Pointer escaping (`~0` for `~`, `~1` for `/`) and numeric array indices. They are selectors, not expressions or scripts. JSON-feed definitions cannot also contain repository, host or asset-pattern fields. Keep each upstream URL, channel mapping, field name and artifact predicate in its adapter.
 
-Ordinary tests use fixtures. To resolve the official RPCS3 and Dolphin feeds without downloading packages, set `PORTABLE_UPDATER_LIVE_TEST=1` and run `go test -v -run TestJSONFeedOfficialLive ./internal/release`. These opt-in tests require network access and do not validate an installed application.
+Ordinary tests use fixtures. To resolve the official RPCS3, Dolphin and Blender feeds without downloading packages, set `PORTABLE_UPDATER_LIVE_TEST=1` and run `go test -v -run TestJSONFeedOfficialLive ./internal/release`. These opt-in tests require network access and do not validate an installed application.
 
 ## Rules and their enforcement
 

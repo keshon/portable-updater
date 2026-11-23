@@ -105,8 +105,11 @@ func TestJSONFeedOfficialLive(t *testing.T) {
 	if os.Getenv("PORTABLE_UPDATER_LIVE_TEST") != "1" {
 		t.Skip("live release lookup disabled")
 	}
-	for _, app := range []string{"rpcs3", "dolphin"} {
+	for _, app := range []string{"rpcs3", "dolphin", "blender"} {
 		for _, channel := range []string{"stable", "latest", "nightly"} {
+			if app == "blender" && channel != "stable" {
+				continue
+			}
 			t.Run(app+"/"+channel, func(t *testing.T) {
 				ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 				defer cancel()
@@ -142,5 +145,57 @@ func TestJSONFeedHEADFailures(t *testing.T) {
 				t.Fatal("invalid HEAD size accepted")
 			}
 		})
+	}
+}
+
+func TestJSONFeedRootArrayLatestStableVersion(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		versions []string
+		want     string
+		fail     bool
+	}{
+		{"numeric order", []string{"5.9.0", "5.10.0", "4.99.0"}, "5.10.0", false},
+		{"duplicate latest", []string{"5.10", "5.10.0"}, "", true},
+		{"invalid numeric version", []string{"5.10.0-beta"}, "", true},
+		{"empty", nil, "", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			s := sampleFeed()
+			s.Feed.Asset = ""
+			s.Feed.VersionFromAsset = true
+			s.Feed.SelectLatestVersion = true
+			s.Feed.Match["/cycle"] = "stable"
+			var entries []string
+			for _, v := range test.versions {
+				entries = append(entries, fmt.Sprintf(`{"version":%q,"platform":"win64","cycle":"stable","url":"https://downloads.example.test/packages/app.zip","bytes":100,"digest":%q}`, v, strings.Repeat("A", 64)))
+			}
+			// A newer prerelease and an ARM package must not affect selection.
+			entries = append(entries, `{"version":"999.0.0","platform":"win64","cycle":"alpha"}`, `{"version":"999.0.0","platform":"arm64","cycle":"stable"}`)
+			client := mockHTTP(t, func(r *http.Request) (*http.Response, error) {
+				return jsonResponse("[" + strings.Join(entries, ",") + "]"), nil
+			})
+			selection, err := (JSONFeedProvider{Client: client}).Latest(context.Background(), s, "stable")
+			if test.fail {
+				if err == nil {
+					t.Fatal("invalid or ambiguous versions accepted")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if selection.Tag != test.want || selection.Asset.Digest != "sha256:"+strings.Repeat("a", 64) {
+				t.Fatalf("unexpected selection: %+v", selection)
+			}
+		})
+	}
+}
+
+func TestJSONFeedLatestVersionRequiresAssetScope(t *testing.T) {
+	s := sampleFeed()
+	s.Feed.SelectLatestVersion = true
+	if err := ValidateSource(s); err == nil {
+		t.Fatal("document-relative version ranking accepted")
 	}
 }
