@@ -50,7 +50,7 @@ func (m *model) rows() []string {
 		if !m.canRestore {
 			restore += " (unavailable)"
 		}
-		return []string{"Update now", "Settings", "Preview changes", restore, "Storage", "Exit"}
+		return []string{"Update now", "Settings", "Preview changes", restore, "Storage", "Update Portable Updater", "Exit"}
 	case storage:
 		return m.storageRows()
 	case settings:
@@ -87,6 +87,8 @@ func (m *model) screenText() (string, string, string) {
 		return "Download folder", "", "Enter Save   Esc Cancel"
 	case removePrevious:
 		return "Remove previous version?", "", "Y Delete copy   Esc Cancel"
+	case selfUpdate:
+		return "Portable Updater", "", m.selfHelp()
 	case menu:
 		return "Menu", m.path, "↑↓ Move   Enter Select   S Settings   R Restore   Esc Exit"
 	case alternative:
@@ -150,7 +152,7 @@ func (m *model) View() tea.View {
 		return m.frame([]string{paint(line(" Resize to 32 × 10", max(1, m.width)), warning, surface, true)}, nil, max(1, m.width))
 	}
 	switch m.page {
-	case review, alternative, working, finished, rollback, failed, menu, discard, unpack, storage, folderInput, removePrevious:
+	case selfUpdate, review, alternative, working, finished, rollback, failed, menu, discard, unpack, storage, folderInput, removePrevious:
 		return m.statusView()
 	}
 	if m.page == settings || m.page == channels || m.page == editing && m.field != 10 {
@@ -240,7 +242,7 @@ func displayRule(p string) string {
 }
 
 func (m *model) contextHint() string {
-	hints := []string{"Check for a new build and install it. You can review changes to local files first.", "Choose where updates come from and which files you want to keep.", "Download the build and compare it with your files. You decide whether to install it.", "Replace the application folder with the saved copy, including its settings.", "Choose where downloads go and whether to save a copy for rollback.", "Close the updater."}
+	hints := []string{"Check for a new build and install it. You can review changes to local files first.", "Choose where updates come from and which files you want to keep.", "Download the build and compare it with your files. You decide whether to install it.", "Replace the application folder with the saved copy, including its settings.", "Choose where downloads go and whether to save a copy for rollback.", "Check for a stable release of Portable Updater. Only this copy of updater.exe will change.", "Close the updater."}
 	if !m.canRestore {
 		hints[3] = "There is no saved version. To keep one next time, open Storage before updating."
 	}

@@ -111,6 +111,19 @@ func TestVerifiedReleaseThroughHelperHandoff(t *testing.T) {
 	var output bytes.Buffer
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	_, offer, err := latest(ctx, "dev", client)
+	if err != nil || !offer.Available || offer.Tag != "v0.2.0" || offer.StableCurrent {
+		t.Fatalf("development offer %+v: %v", offer, err)
+	}
+	stale := offer
+	stale.Digest = "changed"
+	if err := install(ctx, target, "dev", &output, client, &stale, filepath.Join(home, "updater.json")); err == nil || !strings.Contains(err.Error(), "release changed") {
+		t.Fatalf("stale approval: %v", err)
+	}
+	_, current, err := latest(ctx, "v0.2.0", client)
+	if err != nil || current.Available || !current.StableCurrent {
+		t.Fatalf("current offer %+v: %v", current, err)
+	}
 	if err := start(ctx, target, "dev", &output, client); err != nil {
 		t.Fatal(err)
 	}

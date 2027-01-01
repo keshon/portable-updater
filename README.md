@@ -64,7 +64,7 @@ Use Windows x64 with an existing portable application and a writable parent fold
 ## Documentation
 
 - [Running](docs/running.md) - setup, configuration, ordinary use, storage and troubleshooting.
-- [Update the updater itself](docs/running.md#update-portable-updater) with `updater.exe --self-update`.
+- [Update the updater itself](docs/running.md#update-portable-updater) from **Menu → Update Portable Updater** or with `updater.exe --self-update`.
 - [Architecture](docs/architecture.md) - components, update flow, state ownership and recovery.
 - [Conventions](docs/conventions.md) - development, extension rules and verification.
 - [Two-file product contract](docs/product-direction.md), [architecture review](docs/simplification.md) and [migration plan](docs/migration-plan.md) for the first release.

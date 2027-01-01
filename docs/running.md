@@ -73,13 +73,19 @@ updater.exe --self-update
 
 ## Update Portable Updater
 
+The TUI checks GitHub for a stable Portable Updater release once per session in the background. This request fetches metadata only. If the check fails, you can still update your application.
+
+Open **Menu → Update Portable Updater** to see the installed version, stable version and the executable path. Press **R** to check again or **Esc** to go back. Press **Y** to download, verify and replace this copy. If the release tag, download size or SHA-256 changes after confirmation, check again. After replacement the new executable opens the menu with the same settings file.
+
+### Command line
+
 Run the following command in PowerShell from the folder containing the copy you want to update. The file must be named `updater.exe`. No configuration is required.
 
 ```powershell
 .\updater.exe --self-update
 ```
 
-This standalone command checks the latest stable release of [Portable Updater](https://github.com/keshon/portable-updater/releases). It replaces only this copy of `updater.exe`. Your application, `updater.json` and copies in other folders stay as they are. Ordinary application updates skip this check.
+This standalone command checks the latest stable release of [Portable Updater](https://github.com/keshon/portable-updater/releases). It replaces only this copy of `updater.exe`. Your application, `updater.json` and copies in other folders stay as they are. Non-interactive application updates skip this check.
 
 A development build (`dev`) can be replaced by the published stable build even if the development build contains newer features. Check the release notes for configuration compatibility first.
 

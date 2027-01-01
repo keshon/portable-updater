@@ -21,6 +21,7 @@ type screen int
 
 const (
 	settings screen = iota
+	selfUpdate
 	alternative
 	menu
 	storage
@@ -40,6 +41,7 @@ const (
 )
 
 type model struct {
+	self                                  selfState
 	retained                              string
 	downloads                             *updater.ReviewDownloads
 	proposal                              *release.Alternative
@@ -106,14 +108,18 @@ func Run(path, version, start string, in io.Reader, out io.Writer) error {
 	m.startup = start == "" && c != nil
 	p := tea.NewProgram(m, tea.WithInput(in), tea.WithOutput(out))
 	m.send = p.Send
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	m.self.ctx = ctx
 	_, err = p.Run()
 	return errors.Join(err, m.downloads.Close())
 }
 func (m *model) Init() tea.Cmd {
+	check := m.checkSelf()
 	if m.startup {
-		return m.begin("install", "")
+		return tea.Batch(check, m.begin("install", ""))
 	}
-	return nil
+	return check
 }
 func (m *model) show(page screen) {
 	m.page = page
@@ -143,6 +149,8 @@ func (m *model) show(page screen) {
 }
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
+	case selfResult:
+		return m, m.selfDone(v)
 	case tea.WindowSizeMsg:
 		m.width, m.height = v.Width, v.Height
 		m.resizeInput()
@@ -175,6 +183,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.KeyPressMsg:
 		key := v.String()
+		if m.page == selfUpdate {
+			return m, m.selfKey(key)
+		}
 		if m.page == folderInput {
 			switch key {
 			case "esc", "ctrl+c":
@@ -412,6 +423,11 @@ func (m *model) key(key string) tea.Cmd {
 			case 4:
 				m.openStorage()
 			case 5:
+				m.show(selfUpdate)
+				if !m.self.checking && !m.self.offer.Available {
+					return m.checkSelf()
+				}
+			case 6:
 				return tea.Quit
 			}
 		}

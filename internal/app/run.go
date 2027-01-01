@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -21,6 +22,22 @@ import (
 var Version = "dev"
 
 func Run(args []string, stdout, stderr io.Writer) error {
+	if len(args) == 4 && args[0] == "--internal-self-update" && args[2] == "--menu" {
+		helper, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		if err = selfupdate.Apply(args[1], stdout); err != nil {
+			return err
+		}
+		target := filepath.Join(filepath.Dir(filepath.Dir(helper)), "updater.exe")
+		menu := exec.Command(target, "--menu", "--manifest", args[3])
+		menu.Stdin, menu.Stdout, menu.Stderr = os.Stdin, stdout, stderr
+		if err = menu.Start(); err != nil {
+			return err
+		}
+		return menu.Process.Release()
+	}
 	if len(args) == 2 && args[0] == "--internal-self-update" {
 		return selfupdate.Apply(args[1], stdout)
 	}

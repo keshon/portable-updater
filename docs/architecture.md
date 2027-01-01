@@ -42,6 +42,8 @@ Windows cannot atomically replace two directories and a JSON file in one operati
 
 ## Self-update
 
-The standalone [self-update command](running.md#update-portable-updater) uses the stable GitHub release of `keshon/portable-updater` and expects `portable-updater-vX.Y.Z-windows-x64.zip`. The current executable creates a temporary `updater.self-*` directory beside itself so the replacement stays on the same volume. The downloaded executable acts as its own helper.
+The [self-update command](running.md#update-portable-updater) uses the stable GitHub release of `keshon/portable-updater` and expects `portable-updater-vX.Y.Z-windows-x64.zip`. The current executable creates a temporary `updater.self-*` directory beside itself so the replacement stays on the same volume. The downloaded executable acts as its own helper.
+
+The TUI checks metadata asynchronously and compares the approved tag, size and digest with a fresh response before downloading. Only the interactive handoff starts the replaced executable with `--menu` and the absolute manifest path.
 
 The old version verifies the GitHub asset digest, PE architecture, Go entry point and reported version. The staged executable waits for the installation lock and checks both executable hashes before replacing the old image with `MoveFileEx` and write-through. The parent returns after launching the helper, so its exit status alone cannot confirm the replacement. It then removes its empty staging directory. A failed handoff can leave the staged executable for inspection.

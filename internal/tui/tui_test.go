@@ -16,6 +16,7 @@ import (
 	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/files"
 	"github.com/keshon/portable-updater/internal/release"
+	"github.com/keshon/portable-updater/internal/selfupdate"
 	"github.com/keshon/portable-updater/internal/updater"
 )
 
@@ -691,5 +692,39 @@ func TestReviewOutcomes(t *testing.T) {
 		if !strings.HasPrefix(row, tc.label) || strings.Index(row, "z.dll") != 21 {
 			t.Fatal(row)
 		}
+	}
+}
+
+func TestSelfUpdateConsent(t *testing.T) {
+	m := draftModel()
+	m.self.ctx = t.Context()
+	m.show(menu)
+	m.cursor = 5
+	if m.key("enter") == nil || m.page != selfUpdate || m.selfKey("y") != nil {
+		t.Fatal("install allowed while checking")
+	}
+	m.selfKey("esc")
+	offer := selfupdate.Offer{Tag: "v1.2.3", Available: true}
+	m.Update(selfResult{offer: offer})
+	if m.page != menu || !strings.Contains(ansi.Strip(m.View().Content), "Updater v1.2.3 available") {
+		t.Fatal("background check interrupted menu")
+	}
+	m.key("enter")
+	if !strings.Contains(ansi.Strip(m.View().Content), "may be older") || m.selfKey("enter") != nil || m.self.installing {
+		t.Fatal("expected explicit consent")
+	}
+	if m.selfKey("y") == nil || !m.self.installing || m.selfKey("y") != nil {
+		t.Fatal("expected a single installation")
+	}
+	if _, cmd := m.Update(selfResult{err: errors.New("changed archive")}); cmd != nil || m.self.installing || !strings.Contains(m.View().Content, "changed archive") {
+		t.Fatal("handoff error lost")
+	}
+	if m.selfKey("r") == nil {
+		t.Fatal("retry missing")
+	}
+	m.Update(selfResult{offer: offer})
+	m.selfKey("y")
+	if _, cmd := m.Update(selfResult{}); cmd == nil {
+		t.Fatal("old TUI still running after handoff")
 	}
 }

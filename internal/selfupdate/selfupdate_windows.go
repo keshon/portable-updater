@@ -47,7 +47,52 @@ func Start(ctx context.Context, executable, current string, out io.Writer) error
 	return start(ctx, executable, current, out, nil)
 }
 
-func start(ctx context.Context, executable, current string, out io.Writer, client *http.Client) (result error) {
+// Offer pins the release shown in the confirmation dialog.
+type Offer struct {
+	Tag, Digest              string
+	Size                     int64
+	Available, StableCurrent bool
+}
+
+func Check(ctx context.Context, current string) (Offer, error) {
+	_, offer, err := latest(ctx, current, nil)
+	return offer, err
+}
+
+func latest(ctx context.Context, current string, client *http.Client) (release.Selection, Offer, error) {
+	source := release.Source{Provider: "github", Repository: "keshon/portable-updater", AssetPattern: `^portable-updater-v[0-9]+\.[0-9]+\.[0-9]+-windows-x64\.zip$`}
+	provider := release.GitHubProvider{Client: client}
+	selected, err := provider.Latest(ctx, source, "stable")
+	if err != nil {
+		return release.Selection{}, Offer{}, fmt.Errorf("could not find a published Portable Updater release: %w", err)
+	}
+	if !stableVersion.MatchString(selected.Tag) || selected.Asset.Name != "portable-updater-"+selected.Tag+"-windows-x64.zip" {
+		return release.Selection{}, Offer{}, errors.New("unexpected Portable Updater release name")
+	}
+	if selected.Asset.Size > 64<<20 {
+		return release.Selection{}, Offer{}, errors.New("updater archive exceeds 64 MiB")
+	}
+
+	return selected, Offer{Tag: selected.Tag, Digest: selected.Asset.Digest, Size: selected.Asset.Size, StableCurrent: stableVersion.MatchString(current), Available: newer(selected.Tag, current)}, nil
+}
+
+func InstallAndRestart(ctx context.Context, current, manifest string, approved Offer) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	path, err := filepath.Abs(manifest)
+	if err != nil {
+		return err
+	}
+	return install(ctx, exe, current, io.Discard, nil, &approved, path)
+}
+
+func start(ctx context.Context, executable, current string, out io.Writer, client *http.Client) error {
+	return install(ctx, executable, current, out, client, nil, "")
+}
+
+func install(ctx context.Context, executable, current string, out io.Writer, client *http.Client, approved *Offer, manifest string) (result error) {
 	root, home, err := homeFor(executable)
 	if err != nil {
 		return err
@@ -58,19 +103,14 @@ func start(ctx context.Context, executable, current string, out io.Writer, clien
 	}
 	defer unlock()
 	fmt.Fprintln(out, "Checking for Portable Updater releases...")
-	source := release.Source{Provider: "github", Repository: "keshon/portable-updater", AssetPattern: `^portable-updater-v[0-9]+\.[0-9]+\.[0-9]+-windows-x64\.zip$`}
-	provider := release.GitHubProvider{Client: client}
-	selected, err := provider.Latest(ctx, source, "stable")
+	selected, offer, err := latest(ctx, current, client)
 	if err != nil {
-		return fmt.Errorf("could not find a published Portable Updater release: %w", err)
+		return err
 	}
-	if !stableVersion.MatchString(selected.Tag) || selected.Asset.Name != "portable-updater-"+selected.Tag+"-windows-x64.zip" {
-		return errors.New("unexpected Portable Updater release name")
+	if approved != nil && (!offer.Available || *approved != offer) {
+		return errors.New("the release changed. Check again before installing")
 	}
-	if selected.Asset.Size > 64<<20 {
-		return errors.New("updater archive exceeds 64 MiB")
-	}
-	if !newer(selected.Tag, current) {
+	if !offer.Available {
 		fmt.Fprintln(out, "Portable Updater is already current ("+current+").")
 		return nil
 	}
@@ -121,10 +161,17 @@ func start(ctx context.Context, executable, current string, out io.Writer, clien
 		}
 	}
 	command := exec.Command(helper, "--internal-self-update", before+"|"+after)
+	if approved != nil {
+		command.Args = append(command.Args, "--menu", manifest)
+		command.Stdin = os.Stdin
+	}
 	command.Dir = home
 	command.Stdout = os.Stdout
 	command.Stderr = os.Stderr
 	fmt.Fprintln(out, "Installing Portable Updater", selected.Tag)
+	if err = ctx.Err(); err != nil {
+		return err
+	}
 	if err = command.Start(); err != nil {
 		return err
 	}

@@ -295,6 +295,8 @@ func (m *model) statusView() tea.View {
 		right.gap()
 	}
 	switch m.page {
+	case selfUpdate:
+		m.selfPanels(&left, &right, split, room)
 	case review:
 		contentHeight := room
 		if room >= 6 {
@@ -309,9 +311,18 @@ func (m *model) statusView() tea.View {
 	case storage, folderInput, removePrevious:
 		m.storagePanel(&left, &right, split)
 	case menu:
-		left.heading("Actions")
-		left.gap()
-		for i, v := range m.rows() {
+		rows := m.rows()
+		if room > len(rows) {
+			left.heading("Actions")
+		}
+		if room > len(rows)+1 {
+			left.gap()
+		}
+		start := max(0, m.cursor-room+1)
+		for i, v := range rows {
+			if i < start {
+				continue
+			}
 			fg := text
 			if i == 3 && !m.canRestore {
 				fg = muted
@@ -392,7 +403,7 @@ func (m *model) statusView() tea.View {
 		left.gap()
 		left.paragraph(m.note, warning)
 	}
-	if m.page != review && m.page != storage && m.page != folderInput && m.page != removePrevious {
+	if m.page != selfUpdate && m.page != review && m.page != storage && m.page != folderInput && m.page != removePrevious {
 		m.installation(&right)
 	}
 	body := m.header(title, width)

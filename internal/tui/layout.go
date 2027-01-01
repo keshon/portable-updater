@@ -21,6 +21,9 @@ func (m *model) header(title string, width int) []string {
 	if m.version != "" {
 		brand += sep + clean(m.version)
 	}
+	if m.self.offer.Available && m.page != selfUpdate {
+		brand = "Updater " + clean(m.self.offer.Tag) + " available"
+	}
 	right := ""
 	if width-lipgloss.Width(brand) > 38 {
 		right = paint(brand+"  ", muted, canvas, false)
