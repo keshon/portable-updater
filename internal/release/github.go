@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -58,6 +59,13 @@ func metadata(ctx context.Context, client *http.Client, url string, target any) 
 	}
 	req.Header.Set("User-Agent", "PortableUpdaterPilot/0.1")
 	req.Header.Set("Accept", "application/vnd.github+json")
+	if token := os.Getenv("UPDATER_GITHUB_TOKEN"); token != "" && req.URL.Scheme == "https" && req.URL.Host == "api.github.com" && strings.HasPrefix(req.URL.Path, "/repos/") {
+		req.Header.Set("Authorization", "Bearer "+token)
+		// Never forward the token to an asset host or a custom feed.
+		scoped := *client
+		scoped.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		client = &scoped
+	}
 	response, e := client.Do(req)
 	if e != nil {
 		return e

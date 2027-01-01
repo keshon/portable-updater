@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Run only on a disposable Ubuntu runner, with no release credentials.
 set -euo pipefail
+api_token=${UPDATER_GITHUB_TOKEN:-}
+unset UPDATER_GITHUB_TOKEN
+run_updater() {
+  UPDATER_GITHUB_TOKEN="$api_token" ./updater "$@"
+}
 work=$(mktemp -d)
 mkdir "$work/portable app" "$work/temp"
 export TMPDIR="$work/temp"
@@ -30,17 +35,17 @@ snapshot() {
 
 check_runtime 13879
 snapshot > "$work/before"
-./updater --preview > "$work/preview" || { tail -c 1200 "$work/preview"; exit 1; }
+run_updater --preview > "$work/preview" || { tail -c 1200 "$work/preview"; exit 1; }
 sed -n '/^{/,$p' "$work/preview" > "$work/plan"
 jq '{tag:.Release.tag,changes:(.Changes|length),ReviewRequired}' "$work/plan"
 token=$(jq -er 'select(.ReviewRequired and .Release.tag=="b13880" and .Release.asset.digest=="sha256:968a0f3ce8e134d4495c13cbe3eedbbbd3f41e5955024181b2bdbf8d9d5cb2f6") | .Token' "$work/plan")
 test -n "$token"
 snapshot | diff "$work/before" -
-./updater --approve "$token"
+run_updater --approve "$token"
 jq -e '.installed.tag=="b13880" and .previous!=null and .pending==null' updater.json
 check_runtime 13880
-./updater --update | grep 'Already current'
-./updater --rollback
+run_updater --update | grep 'Already current'
+run_updater --rollback
 snapshot | diff "$work/before" -
 check_runtime 13879
 jq -e '.previous==null and .pending==null' updater.json

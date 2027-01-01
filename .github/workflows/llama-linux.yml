@@ -17,3 +17,5 @@ jobs:
         with:
           go-version: '1.27.x'
       - run: bash cmd/smoke/llama-linux.sh
+        env:
+          UPDATER_GITHUB_TOKEN: ${{ github.token }}
