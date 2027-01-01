@@ -2,18 +2,17 @@ package setup
 
 import (
 	"encoding/json"
-	"github.com/keshon/portable-updater/internal/platform"
-	"runtime"
-
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	bundle "github.com/keshon/portable-updater"
 	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/files"
+	"github.com/keshon/portable-updater/internal/platform"
 )
 
 type Profile struct {

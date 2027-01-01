@@ -4,7 +4,7 @@ The first target is a native Linux amd64 executable named `updater` beside `upda
 
 ## Current scope
 
-Stages 1–3 are implemented for the [Linux preview](running.md#linux-preview). The [native lifecycle test](../internal/updater/lifecycle_linux_test.go) uses a local ZIP and checks preservation, permissions, update and rollback. Stages 4–5 remain open. No live publisher or 7z compatibility is inferred from the ZIP test.
+Stages 1–3 are implemented for the [Linux preview](running.md#linux-preview). The [native lifecycle test](../internal/updater/lifecycle_linux_test.go) uses a local ZIP and checks preservation, permissions, update and rollback. Stage 4 includes tar.gz and a Linux CPU template for llama.cpp. AppImage support and stage 5 are still open.
 
 ## 1. Build and CI
 
@@ -22,7 +22,9 @@ Start with custom GitHub ZIP and 7z rules and SHA-256 receipts. Filter built-in 
 
 ## 4. Linux release formats and discovery
 
-Add bounded tar.gz extraction, a policy for library symlinks, and single-file AppImage replacement with separate user data. Verify real upstream assets before adding Linux templates for llama.cpp or emulators. Exercise the TUI with Unicode paths, spaces and long names.
+The [Ubuntu smoke test](../cmd/smoke/llama-linux.sh) exercised the official CPU builds b13879 → b13880 → b13879. It checks server versions, unchanged preview, repeat update, file hashes, modes, link targets and cleanup. [Run log](https://github.com/keshon/portable-updater/actions/runs/53140670204).
+
+Remaining work includes single-file AppImage replacement with separate user data, testing additional upstream packages, and exercising the TUI with Unicode paths and long names.
 
 ## 5. Distribution and self-update
 

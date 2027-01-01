@@ -40,6 +40,10 @@ Neither platform can atomically replace two directories and a JSON file in one o
 
 [Process-exit tests](../internal/updater/commit_test.go) cover update and rollback at the rename boundaries. They simulate process death on Windows and Linux. Physical power loss, faulty storage and arbitrary third-party writes are outside that evidence.
 
+## Archive links
+
+The tar.gz reader limits file contents, entry count and decompressed stream size. It finishes writing regular files and checks the gzip trailer before creating links. On Linux, only sibling shared-library names ending in .so or numeric suffixes are eligible. Each chain must reach a regular file within 16 hops. The updater never writes through a library link. Receipts hash the immediate link target separately from the contents of its destination, so changing a link affects approval even if the bytes are identical. ZIP, 7z, personal backups and Keep still reject symlinks.
+
 ## Windows self-update
 
 The [self-update command](running.md#update-portable-updater) uses the stable GitHub release of `keshon/portable-updater` and expects `portable-updater-vX.Y.Z-windows-x64.zip`. The current executable creates a temporary `updater.self-*` directory beside itself so the replacement stays on the same volume. The downloaded executable acts as its own helper.

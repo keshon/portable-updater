@@ -4,6 +4,10 @@
 
 On Linux amd64 run `CGO_ENABLED=0 go test -timeout 2m ./...`, `go vet ./...` and `CGO_ENABLED=0 go build -trimpath -o updater ./cmd/portable-updater`. CI runs the same native checks and starts the binary with `--version`. Keep OS-specific calls in files ending in _linux.go or _windows.go.
 
+### Real llama.cpp test
+
+Run [Real llama.cpp Linux cycle](../.github/workflows/llama-linux.yml) manually on a disposable Ubuntu runner. It downloads and runs two official CPU builds without loading a model. The [script](../cmd/smoke/llama-linux.sh) pins their names and SHA-256 digests. When the target leaves the 30 recent GitHub releases, refresh both tags, hashes and expected build numbers together. Routine CI uses local fixtures and does not depend on these releases.
+
 ## Windows build and checks
 
 Use a patched Go toolchain on Windows x64. The module language floor is Go 1.26; `go.mod` recommends Go 1.27.4, which Go can download automatically. Dependencies are pinned in `go.mod` and `go.sum`. Run these commands from the repository root:

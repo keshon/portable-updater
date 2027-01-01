@@ -2,11 +2,12 @@ package updater
 
 import (
 	"context"
-	"github.com/keshon/portable-updater/internal/platform"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/keshon/portable-updater/internal/platform"
 )
 
 // Execute only the verified release asset; adapter arguments are passed without a shell.
@@ -14,7 +15,7 @@ func runExecutableUnpack(ctx context.Context, source, destination, temporary str
 	command := platform.Command{Path: source, Arguments: arguments, Directory: filepath.Dir(destination), Output: output}
 	for _, value := range os.Environ() {
 		key, _, _ := strings.Cut(value, "=")
-		if !strings.EqualFold(key, "TEMP") && !strings.EqualFold(key, "TMP") {
+		if !strings.EqualFold(key, "TEMP") && !strings.EqualFold(key, "TMP") && !strings.EqualFold(key, "UPDATER_GITHUB_TOKEN") {
 			command.Environment = append(command.Environment, value)
 		}
 	}

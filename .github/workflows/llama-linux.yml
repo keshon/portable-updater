@@ -1,8 +1,6 @@
 name: Real llama.cpp Linux cycle
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/llama-linux]
 permissions:
   contents: read
 jobs:

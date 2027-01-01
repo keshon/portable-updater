@@ -8,9 +8,17 @@ Build on Linux x86-64 from the repository root with the Go toolchain described i
 CGO_ENABLED=0 go build -trimpath -o updater ./cmd/portable-updater
 ```
 
-From the installation directory run `./updater --settings`. Enter a GitHub repository, choose a ZIP or 7z archive with a published SHA-256 digest, and enter the directory name and relative path to its Linux x86-64 ELF executable. The archive must preserve execute permission and contain no symlinks. Paths are case-sensitive. Add local settings to **Keep**. Press **S** to save. Run `./updater --menu` to enable rollback in Storage and preview changes. Run `./updater` for subsequent updates.
+For **llama.cpp on Ubuntu x86-64 CPU**, place `updater` beside the extracted folder containing `llama-server` and the shared libraries. Keep models outside that folder. Run `./updater --settings`. Check the suggested destination, executable and file rule `llama-b{build}-bin-ubuntu-x64.tar.gz`. GPU builds need their own rules.
 
-Downloads use the system temporary directory (TMPDIR or /tmp). The running-process check covers visible executables under /proc. Close the app first, especially when using containers or restricted process visibility. Windows presets, executable unpackers and self-update are unavailable. Linux release packages, AppImage and tar.gz are [planned](cross-platform.md).
+For other applications enter a GitHub repository, select a tar.gz, ZIP or 7z archive with a published SHA-256 digest and specify the relative path to the executable. It must be an x86-64 ELF program with execute permission. Linux tar.gz packages may contain relative library symlinks such as `libllama.so → libllama.so.1` in the same folder. Absolute paths, links across folders, hard links and dangling links are rejected. Keep and extra backup paths must be free of links.
+
+Paths are case-sensitive. Add local settings to **Keep**. Press **S** to save. Run `./updater --menu` to enable rollback in Storage and preview changes. Run `./updater` for subsequent updates.
+
+Downloads use the system temporary directory (TMPDIR or /tmp). The running-process check covers visible executables under /proc. Close the app first, especially when using containers or restricted process visibility. Windows presets, executable unpackers and self-update are unavailable. Linux release packages and AppImage are [planned](cross-platform.md).
+
+## GitHub API access
+
+Public repositories work anonymously. If GitHub limits requests from a shared address, you can set `UPDATER_GITHUB_TOKEN` for the process. Use a short-lived token with read-only access. The updater sends it only to repository metadata endpoints at `https://api.github.com`, refuses redirects for those requests and never writes it to the settings file. Public release downloads do not use the token.
 
 ## Windows first run
 

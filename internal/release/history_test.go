@@ -67,3 +67,29 @@ func TestHistoryUsesDesignatedStable(t *testing.T) {
 		t.Fatal(history, err)
 	}
 }
+
+func TestMetadataTokenScope(t *testing.T) {
+	t.Setenv("UPDATER_GITHUB_TOKEN", "test-only")
+	calls := 0
+	client := mockHTTP(t, func(r *http.Request) (*http.Response, error) {
+		calls++
+		auth := r.Header.Get("Authorization")
+		if r.URL.Host == "api.github.com" {
+			if auth != "Bearer test-only" {
+				t.Fatal("missing API authorization")
+			}
+			return &http.Response{StatusCode: 302, Header: http.Header{"Location": []string{"https://example.org/redirect"}}, Body: http.NoBody}, nil
+		}
+		if auth != "" {
+			t.Fatal("sent API token outside GitHub")
+		}
+		return jsonResponse("{}"), nil
+	})
+	var result Release
+	if err := metadata(t.Context(), client, "https://api.github.com/repos/a/b/releases/latest", &result); err == nil || calls != 1 {
+		t.Fatal("followed authenticated redirect")
+	}
+	if err := metadata(t.Context(), client, "https://example.org/feed", &result); err != nil {
+		t.Fatal(err)
+	}
+}

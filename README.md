@@ -2,13 +2,13 @@
 
 # Portable Updater
 
-Portable Updater checks for new Windows builds of portable apps, downloads the release files you chose and replaces the application folder. Set it up once per app. After that, double-click `updater.exe` to update.
+Portable Updater checks for new builds of portable apps, downloads the release files you chose and replaces the application folder. Set it up once per app. After that, double-click `updater.exe` to update.
 
 ![llama.cpp setup with the Windows build and CUDA libraries selected](docs/images/setup.svg)
 
 ## Linux preview
 
-Linux x86-64 builds support custom GitHub archive rules. Start with the [Linux setup guide](docs/running.md#linux-preview). The built-in application settings and self-update are currently Windows-only.
+The Linux x86-64 preview recognizes [llama.cpp for Ubuntu CPU](examples/llamacpp-linux.json) and accepts custom GitHub rules for tar.gz, ZIP and 7z archives. See the [Linux setup guide](docs/running.md#linux-preview). Self-update is currently Windows-only.
 
 ## Quick start on Windows
 

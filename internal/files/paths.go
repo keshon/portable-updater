@@ -91,9 +91,11 @@ func join(base, rel string, library bool) (string, error) {
 		return "", errors.New("path escapes container")
 	}
 	// Reject links/junctions in all existing ancestors, including base itself.
+	linked := false
 	for q := p; ; q = filepath.Dir(q) {
 		st, e := os.Lstat(q)
 		if e == nil && st.Mode()&os.ModeSymlink != 0 {
+			linked = true
 			if !library || q != p {
 				return "", fmt.Errorf("linked path refused: %s", q)
 			}
@@ -105,11 +107,9 @@ func join(base, rel string, library bool) (string, error) {
 			break
 		}
 	}
-	if library {
-		if info, err := os.Lstat(p); err == nil && info.Mode()&os.ModeSymlink != 0 {
-			if _, err = libraryTarget(p); err != nil {
-				return "", err
-			}
+	if linked {
+		if _, err := libraryTarget(p); err != nil {
+			return "", err
 		}
 	}
 	return p, nil
