@@ -8,6 +8,7 @@ import (
 	"debug/buildinfo"
 	"flag"
 	"fmt"
+	"github.com/keshon/portable-updater/internal/selfupdate"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +22,7 @@ import (
 
 func main() {
 	version := flag.String("version", "", "release version, such as v0.1.0")
-	binary := flag.String("binary", "updater.exe", "built Windows x64 executable")
+	binary := flag.String("binary", selfupdate.Binary, "built native x64 executable")
 	out := flag.String("out", "dist", "output directory")
 	flag.Parse()
 	if err := validateReleaseBinary(*version, *binary); err != nil {
@@ -70,7 +71,7 @@ func pack(version, binary, out string) (err error) {
 	if err = os.MkdirAll(out, 0755); err != nil {
 		return err
 	}
-	name := "portable-updater-" + version + "-windows-x64.zip"
+	name := selfupdate.ArchiveName(version)
 	path := filepath.Join(out, name)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 	if err != nil {
@@ -86,7 +87,7 @@ func pack(version, binary, out string) (err error) {
 		}
 	}()
 	w := zip.NewWriter(f)
-	contents := map[string][]byte{"updater.exe": data, "START-HERE.txt": []byte("Portable Updater " + version + "\r\n\r\nCopy updater.exe to the folder containing your application subfolder. Double-click to review settings.\r\nRun updater.exe --settings to edit them later.\r\nDocumentation: https://github.com/keshon/portable-updater#readme\r\n")}
+	contents := map[string][]byte{selfupdate.Binary: data, "START-HERE.txt": []byte("Portable Updater " + version + "\r\n\r\nCopy " + selfupdate.Binary + " next to the application folder. Run ./" + selfupdate.Binary + " to set up updates.\r\nUse ./" + selfupdate.Binary + " --menu for settings, rollback and self-update.\r\nDocumentation: https://github.com/keshon/portable-updater#readme\r\n")}
 	assetNames := []string{"LICENSE", "THIRD-PARTY-LICENSES.txt"}
 	for _, name := range assetNames {
 		b, e := bundle.Files.ReadFile(name)
@@ -105,6 +106,9 @@ func pack(version, binary, out string) (err error) {
 	for _, entry := range entries {
 		header := &zip.FileHeader{Name: entry, Method: zip.Deflate}
 		header.SetMode(0644)
+		if entry == selfupdate.Binary {
+			header.SetMode(0755)
+		}
 		dest, e := w.CreateHeader(header)
 		if e != nil {
 			w.Close()
@@ -132,7 +136,7 @@ func pack(version, binary, out string) (err error) {
 	if err = os.WriteFile(filepath.Join(out, "SHA256SUMS.txt"), []byte(fmt.Sprintf("%x  %s\n", digest, name)), 0644); err != nil {
 		return err
 	}
-	notes := "Portable application updates, rollback and updater self-update for Windows x64.\n"
+	notes := "Portable application updates, rollback and updater self-update for Windows and Linux x64.\n"
 	if err = os.WriteFile(filepath.Join(out, "RELEASE-NOTES.md"), []byte(notes), 0644); err != nil {
 		return err
 	}

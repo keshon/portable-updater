@@ -700,9 +700,7 @@ func TestReviewOutcomes(t *testing.T) {
 }
 
 func TestSelfUpdateConsent(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("Windows self-update")
-	}
+
 	m := draftModel()
 	m.self.ctx = t.Context()
 	m.show(menu)

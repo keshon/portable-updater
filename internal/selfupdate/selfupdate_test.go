@@ -47,7 +47,7 @@ func TestVersionComparison(t *testing.T) {
 	}
 }
 
-func TestVerifiedReleaseThroughHelperHandoff(t *testing.T) {
+func TestVerifiedReleaseInstallation(t *testing.T) {
 	root := t.TempDir()
 	home := root
 	put(t, home, "placeholder", nil)
@@ -56,7 +56,7 @@ func TestVerifiedReleaseThroughHelperHandoff(t *testing.T) {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build fixture: %s: %v", output, err)
 	}
-	target := filepath.Join(home, "updater.exe")
+	target := filepath.Join(home, Binary)
 	if err := files.CopyFile(candidate, target); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,9 @@ func TestVerifiedReleaseThroughHelperHandoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry, err := zw.Create("updater.exe")
+	header := &zip.FileHeader{Name: Binary, Method: zip.Deflate}
+	header.SetMode(0755)
+	entry, err := zw.CreateHeader(header)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +96,7 @@ func TestVerifiedReleaseThroughHelperHandoff(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/repos/keshon/portable-updater/releases/latest":
-			fmt.Fprintf(w, `{"tag_name":"v0.2.0","assets":[{"name":"portable-updater-v0.2.0-windows-x64.zip","browser_download_url":"https://github.com/keshon/portable-updater/releases/download/v0.2.0/portable-updater-v0.2.0-windows-x64.zip","size":%d,"digest":%q}]}`, archive.Len(), digest)
+			fmt.Fprintf(w, `{"tag_name":"v0.2.0","assets":[{"name":"%s","browser_download_url":"https://github.com/keshon/portable-updater/releases/download/v0.2.0/%s","size":%d,"digest":%q}]}`, ArchiveName("v0.2.0"), ArchiveName("v0.2.0"), archive.Len(), digest)
 		default:
 			http.ServeContent(w, r, "package.zip", time.Time{}, bytes.NewReader(archive.Bytes()))
 		}
@@ -154,7 +156,7 @@ func TestVerifiedReleaseThroughHelperHandoff(t *testing.T) {
 }
 func TestRejectStaleBinary(t *testing.T) {
 	root := t.TempDir()
-	target := put(t, root, "updater.exe", []byte("original"))
+	target := put(t, root, Binary, []byte("original"))
 	src := put(t, root, "new.exe", []byte("new"))
 	before, _ := files.Digest(target)
 	after, _ := files.Digest(src)

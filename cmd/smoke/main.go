@@ -1,4 +1,4 @@
-// Command smoke verifies an extracted release using a disposable Windows runtime.
+// Command smoke verifies an extracted release using a disposable runtime.
 package main
 
 import (
@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/keshon/portable-updater/internal/selfupdate"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -56,7 +57,7 @@ func smoke(archive, version string) (result error) {
 	if err != nil {
 		return err
 	}
-	executable := filepath.Join(packageDir, "updater.exe")
+	executable := filepath.Join(packageDir, selfupdate.Binary)
 	err = invoke(executable, []string{"--version"}, "", "Portable Updater "+version, false)
 	if err != nil {
 		return err
@@ -75,12 +76,12 @@ func smoke(archive, version string) (result error) {
 	if err != nil {
 		return err
 	}
-	installed := filepath.Join(container, "updater.exe")
+	installed := filepath.Join(container, selfupdate.Binary)
 	if err = files.CopyFile(executable, installed); err != nil {
 		return err
 	}
 	path := filepath.Join(container, "updater.json")
-	body, err := bundle.Files.ReadFile("examples/llamacpp.json")
+	body, err := bundle.Files.ReadFile(example())
 	if err != nil {
 		return err
 	}
@@ -110,7 +111,7 @@ func smoke(archive, version string) (result error) {
 	}
 	for _, entry := range entries {
 		switch entry.Name() {
-		case "updater.json", "updater.exe", "launch.cmd", "llama", "data":
+		case "updater.json", selfupdate.Binary, "launch.cmd", "llama", "data":
 		default:
 			return fmt.Errorf("unexpected entry %s", entry.Name())
 		}
@@ -134,8 +135,15 @@ func invoke(executable string, args []string, input, expected string, allowFailu
 	return nil
 }
 
+func example() string {
+	if selfupdate.Binary == "updater" {
+		return "examples/llamacpp-linux.json"
+	}
+	return "examples/llamacpp.json"
+}
+
 func runtimeFixture(root string) error {
-	body, err := bundle.Files.ReadFile("examples/llamacpp.json")
+	body, err := bundle.Files.ReadFile(example())
 	if err != nil {
 		return err
 	}
@@ -160,7 +168,7 @@ func runtimeFixture(root string) error {
 	if err != nil {
 		return err
 	}
-	// The smoke executable is a valid x64 PE; fixture DLLs are never executed.
+	// The smoke executable is a native executable; fixture libraries are never executed.
 	err = os.Remove(filepath.Join(root, "llama", adapter.Executable))
 	if err != nil {
 		return err

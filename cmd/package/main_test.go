@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"fmt"
+	"github.com/keshon/portable-updater/internal/selfupdate"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,7 +13,7 @@ import (
 
 func TestPackageIncludesExecutableLicensesAndMatchingChecksum(t *testing.T) {
 	root := t.TempDir()
-	binary := filepath.Join(root, "updater.exe")
+	binary := filepath.Join(root, selfupdate.Binary)
 	if err := os.WriteFile(binary, []byte("fixture executable"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -20,7 +21,7 @@ func TestPackageIncludesExecutableLicensesAndMatchingChecksum(t *testing.T) {
 	if err := pack("v0.1.0", binary, out); err != nil {
 		t.Fatal(err)
 	}
-	name := "portable-updater-v0.1.0-windows-x64.zip"
+	name := selfupdate.ArchiveName("v0.1.0")
 	archive, err := os.ReadFile(filepath.Join(out, name))
 	if err != nil {
 		t.Fatal(err)
@@ -37,9 +38,12 @@ func TestPackageIncludesExecutableLicensesAndMatchingChecksum(t *testing.T) {
 	defer r.Close()
 	seen := map[string]bool{}
 	for _, f := range r.File {
+		if f.Name == selfupdate.Binary && f.Mode()&0100 == 0 {
+			t.Fatal("missing execute bit")
+		}
 		seen[f.Name] = true
 	}
-	for _, name := range []string{"updater.exe", "LICENSE", "THIRD-PARTY-LICENSES.txt", "START-HERE.txt"} {
+	for _, name := range []string{selfupdate.Binary, "LICENSE", "THIRD-PARTY-LICENSES.txt", "START-HERE.txt"} {
 		if !seen[name] {
 			t.Fatalf("missing %s", name)
 		}
@@ -58,7 +62,7 @@ func TestPackageIncludesExecutableLicensesAndMatchingChecksum(t *testing.T) {
 
 func TestPackagingFailureRemovesOnlyNewArchive(t *testing.T) {
 	root := t.TempDir()
-	binary := filepath.Join(root, "updater.exe")
+	binary := filepath.Join(root, selfupdate.Binary)
 	if err := os.WriteFile(binary, []byte("fixture executable"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +77,7 @@ func TestPackagingFailureRemovesOnlyNewArchive(t *testing.T) {
 	if err := pack("v0.1.0", binary, out); err == nil {
 		t.Fatal("checksum write failure ignored")
 	}
-	if _, err := os.Stat(filepath.Join(out, "portable-updater-v0.1.0-windows-x64.zip")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(out, selfupdate.ArchiveName("v0.1.0"))); !os.IsNotExist(err) {
 		t.Fatal("partial archive retained")
 	}
 	if _, err := os.Stat(marker); err != nil {

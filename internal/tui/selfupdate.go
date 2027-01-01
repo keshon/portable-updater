@@ -11,6 +11,7 @@ import (
 )
 
 type selfState struct {
+	restart              func() error
 	ctx                  context.Context
 	checking, installing bool
 	offer                selfupdate.Offer
@@ -18,8 +19,9 @@ type selfState struct {
 }
 
 type selfResult struct {
-	offer selfupdate.Offer
-	err   error
+	restart func() error
+	offer   selfupdate.Offer
+	err     error
 }
 
 func (m *model) checkSelf() tea.Cmd {
@@ -30,12 +32,13 @@ func (m *model) checkSelf() tea.Cmd {
 		ctx, cancel := context.WithTimeout(parent, 12*time.Second)
 		defer cancel()
 		offer, err := selfupdate.Check(ctx, version)
-		return selfResult{offer, err}
+		return selfResult{offer: offer, err: err}
 	}
 }
 
 func (m *model) selfDone(v selfResult) tea.Cmd {
 	if m.self.installing && v.err == nil {
+		m.self.restart = v.restart
 		return tea.Quit
 	}
 	m.self.checking, m.self.installing = false, false
@@ -68,7 +71,8 @@ func (m *model) selfKey(key string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(parent, 8*time.Minute)
 		defer cancel()
-		return selfResult{err: selfupdate.InstallAndRestart(ctx, version, path, offer)}
+		restart, err := selfupdate.InstallForMenu(ctx, version, path, offer)
+		return selfResult{restart: restart, err: err}
 	}
 }
 

@@ -150,7 +150,7 @@ func run(args []string, stdout, stderr io.Writer, executable string, input io.Re
 		return tui.Run(*manifest, Version, start, input, stdout)
 	}
 	if *setupRequested {
-		return errors.New("run updater.exe --settings in a terminal")
+		return errors.New("run " + selfupdate.Binary + " --settings in a terminal")
 	}
 	configuration, e := config.Load(*manifest)
 	if e != nil {
