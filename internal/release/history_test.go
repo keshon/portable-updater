@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+func TestLinuxArchiveRule(t *testing.T) {
+	rule, err := AssetRule("llama-b{build}-bin-ubuntu-x64.tar.gz")
+	if err != nil || rule != `^llama-b[0-9]+-bin-ubuntu-x64\.tar\.gz$` {
+		t.Fatal(rule, err)
+	}
+}
 func TestBuildSelection(t *testing.T) {
 	repo, err := Repository("https://github.com/owner/tool/")
 	if err != nil || repo != "owner/tool" {

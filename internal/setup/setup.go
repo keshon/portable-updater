@@ -7,6 +7,7 @@ import (
 
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -49,11 +50,27 @@ func Profiles() ([]Profile, error) {
 }
 
 func (p Profile) validateRuntime(active string) error {
-	if err := platform.ValidateBinary(filepath.Join(active, p.Adapter.Executable)); err != nil {
+	exe, err := files.Join(active, p.Adapter.Executable)
+	if err != nil {
 		return err
 	}
+	if err := platform.ValidateBinary(exe); err != nil {
+		return err
+	}
+	if p.ID == "llamacpp-linux" {
+		entries, err := os.ReadDir(active)
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if strings.HasPrefix(name, "libggml-") && !strings.HasPrefix(name, "libggml-cpu") && !strings.HasPrefix(name, "libggml-base.") && !strings.HasPrefix(name, "libggml-rpc.") {
+				return fmt.Errorf("unknown llama.cpp backend %s, select the matching release manually", name)
+			}
+		}
+	}
 	for _, rel := range append(append([]string{}, p.Adapter.RequiredPackage...), p.Adapter.RequiredState...) {
-		path, err := files.Join(active, rel)
+		path, err := files.RuntimePath(active, rel)
 		if err != nil {
 			return err
 		}

@@ -57,6 +57,9 @@ func Extract(src, dst string) error { return ExtractLimit(src, dst, 2<<30) }
 
 // ExtractLimit bounds the added archive contents before creating its files.
 func ExtractLimit(src, dst string, limit uint64) error {
+	if strings.HasSuffix(strings.ToLower(src), ".tar.gz") {
+		return extractTarGzip(src, dst, limit)
+	}
 	seen := map[string]bool{}
 	switch strings.ToLower(filepath.Ext(src)) {
 	case ".zip":
@@ -106,7 +109,7 @@ func ExtractLimit(src, dst string, limit uint64) error {
 			}
 		}
 	default:
-		return errors.New("use an extracted directory, .zip or .7z portable package")
+		return errors.New("use an extracted directory, .zip, .tar.gz or .7z portable package")
 	}
 	return nil
 }

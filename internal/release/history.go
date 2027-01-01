@@ -61,8 +61,9 @@ func (p GitHubProvider) History(ctx context.Context, url, channel string) ([]Rel
 
 // AssetRule quotes literals. Only explicitly marked build and version fields vary.
 func AssetRule(name string) (string, error) {
-	if strings.ContainsAny(name, "/\\") || !(strings.HasSuffix(strings.ToLower(name), ".zip") || strings.HasSuffix(strings.ToLower(name), ".7z")) {
-		return "", errors.New("choose a ZIP or 7z asset")
+	lower := strings.ToLower(name)
+	if strings.ContainsAny(name, "/\\") || !(strings.HasSuffix(lower, ".zip") || strings.HasSuffix(lower, ".7z") || strings.HasSuffix(lower, ".tar.gz")) {
+		return "", errors.New("choose a ZIP, tar.gz or 7z asset")
 	}
 	pattern := regexp.QuoteMeta(name)
 	pattern = strings.ReplaceAll(pattern, regexp.QuoteMeta("{build}"), "[0-9]+")

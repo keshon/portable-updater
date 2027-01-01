@@ -37,7 +37,7 @@ func sameRelease(a, b release.Asset) bool {
 
 func (p *Engine) requiredInstalled() error {
 	for _, rel := range append([]string{p.policy.Executable}, p.Adapter.RequiredPackage...) {
-		target, err := files.Join(p.runtime(), rel)
+		target, err := files.RuntimePath(p.runtime(), rel)
 		if err != nil {
 			return err
 		}
@@ -92,7 +92,7 @@ func (p *Engine) packageHashes(candidate string) (map[string]string, error) {
 		if entry.IsDir() {
 			return nil
 		}
-		hash, err := files.Digest(path)
+		hash, err := files.RuntimeDigest(path)
 		if err != nil {
 			return err
 		}
@@ -114,21 +114,21 @@ func (p *Engine) matchesInstalled(hashes map[string]string) (bool, error) {
 		if p.preserved(filepath.FromSlash(rel)) {
 			continue
 		}
-		target, err := files.Join(p.runtime(), rel)
+		target, err := files.RuntimePath(p.runtime(), rel)
 		if err != nil {
 			return false, err
 		}
-		info, err := os.Stat(target)
+		info, err := os.Lstat(target)
 		if os.IsNotExist(err) {
 			return false, nil
 		}
 		if err != nil {
 			return false, err
 		}
-		if !info.Mode().IsRegular() {
+		if !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
 			return false, nil
 		}
-		actual, err := files.Digest(target)
+		actual, err := files.RuntimeDigest(target)
 		if err != nil {
 			return false, err
 		}

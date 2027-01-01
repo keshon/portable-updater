@@ -150,7 +150,7 @@ func selectRepositoryRelease(releases []Release, source Source, channel string) 
 			return selection, nil
 		}
 	}
-	return Selection{}, errors.New("no portable Windows package found for the configured channel")
+	return Selection{}, errors.New("no matching portable package found for the configured channel")
 }
 
 func Supports(name string) bool {

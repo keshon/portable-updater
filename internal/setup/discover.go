@@ -44,13 +44,13 @@ func Discover(selection string, profiles []Profile) ([]Candidate, error) {
 		if e != nil {
 			return
 		}
-		if !info.IsDir() && !strings.EqualFold(filepath.Clean(filepath.Join(active, p.Adapter.Executable)), absolute) {
+		if !info.IsDir() && !files.SamePath(filepath.Clean(filepath.Join(active, p.Adapter.Executable)), absolute) {
 			return
 		}
 		if p.validateRuntime(active) != nil {
 			return
 		}
-		key := strings.ToLower(filepath.Clean(root) + "|" + filepath.Clean(runtime) + "|" + p.ID)
+		key := files.PathKey(filepath.Clean(root) + "|" + filepath.Clean(runtime) + "|" + p.ID)
 		if !seen[key] {
 			seen[key] = true
 			found = append(found, Candidate{Root: root, Runtime: filepath.ToSlash(runtime), Profile: p})

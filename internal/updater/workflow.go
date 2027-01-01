@@ -22,7 +22,7 @@ func (p *Engine) validateCandidate(path string, expected Version) error {
 		return err
 	}
 	for _, rel := range p.Adapter.RequiredPackage {
-		target, err := files.Join(path, rel)
+		target, err := files.RuntimePath(path, rel)
 		if err != nil {
 			return err
 		}
@@ -83,7 +83,10 @@ func (p *Engine) run(ctx context.Context, display io.Writer, request Request, pl
 			return fmt.Errorf("required portable setting is missing: %s; current runtime kept", r)
 		}
 	}
-	executable := filepath.Join(p.runtime(), p.policy.Executable)
+	executable, err := files.Join(p.runtime(), p.policy.Executable)
+	if err != nil {
+		return err
+	}
 	currentHash, err := files.Digest(executable)
 	missingExecutable := os.IsNotExist(err)
 	if err != nil && !missingExecutable {
@@ -396,7 +399,7 @@ func sameCompanions(a, b []release.Asset) bool {
 
 func (p *Engine) mergeCompanions(candidate string, archives []string) error {
 	for _, archive := range archives {
-		size, err := files.Size(candidate)
+		size, err := files.RuntimeSize(candidate)
 		if err != nil {
 			return err
 		}

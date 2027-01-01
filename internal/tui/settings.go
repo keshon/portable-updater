@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/keshon/portable-updater/internal/config"
@@ -43,7 +42,7 @@ func load(path string) (*config.Config, config.Instance, error) {
 	}
 	var found []setup.Candidate
 	for _, candidate := range candidates {
-		if strings.EqualFold(candidate.Root, root) && candidate.Runtime != ".updater" {
+		if files.SamePath(candidate.Root, root) && candidate.Runtime != ".updater" {
 			found = append(found, candidate)
 		}
 	}

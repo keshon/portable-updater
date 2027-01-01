@@ -84,7 +84,11 @@ func ValidateTree(root string) error {
 			return e
 		}
 		if d.Type()&os.ModeSymlink != 0 {
-			return fmt.Errorf("linked runtime entry refused: %s", p)
+			if p == root {
+				return fmt.Errorf("linked runtime root refused: %s", p)
+			}
+			_, err := libraryTarget(p)
+			return err
 		}
 		if !d.IsDir() {
 			i, e := d.Info()
@@ -99,13 +103,19 @@ func ValidateTree(root string) error {
 	})
 }
 
-func Size(root string) (int64, error) {
+func Size(root string) (int64, error)        { return treeSize(root, false) }
+func RuntimeSize(root string) (int64, error) { return treeSize(root, true) }
+func treeSize(root string, library bool) (int64, error) {
 	var n int64
 	e := filepath.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
 		if e != nil {
 			return e
 		}
 		if d.Type()&os.ModeSymlink != 0 {
+			if library && p != root {
+				_, err := libraryTarget(p)
+				return err
+			}
 			return errors.New("save snapshot refuses links")
 		}
 		if !d.IsDir() {

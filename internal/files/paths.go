@@ -76,7 +76,12 @@ func Relative(p string) (string, error) {
 	return filepath.FromSlash(strings.TrimSuffix(p, "/")), nil
 }
 
-func Join(base, rel string) (string, error) {
+func Join(base, rel string) (string, error) { return join(base, rel, false) }
+
+// RuntimePath allows a validated library link only at the leaf for reads.
+func RuntimePath(base, rel string) (string, error) { return join(base, rel, true) }
+
+func join(base, rel string, library bool) (string, error) {
 	r, e := Relative(rel)
 	if e != nil {
 		return "", e
@@ -89,13 +94,22 @@ func Join(base, rel string) (string, error) {
 	for q := p; ; q = filepath.Dir(q) {
 		st, e := os.Lstat(q)
 		if e == nil && st.Mode()&os.ModeSymlink != 0 {
-			return "", fmt.Errorf("linked path refused: %s", q)
+			if !library || q != p {
+				return "", fmt.Errorf("linked path refused: %s", q)
+			}
 		}
 		if e != nil && !os.IsNotExist(e) {
 			return "", e
 		}
 		if filepath.Dir(q) == q {
 			break
+		}
+	}
+	if library {
+		if info, err := os.Lstat(p); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			if _, err = libraryTarget(p); err != nil {
+				return "", err
+			}
 		}
 	}
 	return p, nil

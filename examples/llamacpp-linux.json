@@ -1,0 +1,34 @@
+{
+  "schema": 4,
+  "name": "llama.cpp",
+  "runtime": "llama",
+  "channel": "nightly",
+  "saves": [],
+  "min_reader": 4,
+  "rules": {
+    "schema": 1,
+    "id": "llamacpp-cpu-linux-x64",
+    "display_name": "llama.cpp (Linux CPU)",
+    "platform": "linux",
+    "architecture": "amd64",
+    "executable": "llama-server",
+    "version": {
+      "kind": "artifact-sha256"
+    },
+    "source": {
+      "provider": "github",
+      "repository": "ggml-org/llama.cpp",
+      "asset_pattern": "^llama-b[0-9]+-bin-ubuntu-x64\\.tar\\.gz$",
+      "checksum": "required"
+    },
+    "preserve": [],
+    "required_package": [
+      "llama-server",
+      "libllama-server-impl.so",
+      "libllama.so",
+      "libggml.so",
+      "libggml-cpu-x64.so"
+    ],
+    "required_state": []
+  }
+}

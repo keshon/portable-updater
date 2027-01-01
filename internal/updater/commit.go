@@ -287,5 +287,5 @@ func PreviousSize(c *config.Config) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return files.Size(path)
+	return files.RuntimeSize(path)
 }

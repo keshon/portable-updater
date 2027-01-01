@@ -22,6 +22,9 @@ func TestPortableExamples(t *testing.T) {
 			if err := decodeFile(example, &draft); err != nil {
 				t.Fatal(err)
 			}
+			if draft.Rules != nil && draft.Rules.Platform == "linux" {
+				t.Skip("Linux template")
+			}
 			if err := SaveSettings(path, draft, nil); err != nil {
 				t.Fatal(err)
 			}

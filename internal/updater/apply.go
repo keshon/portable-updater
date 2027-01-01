@@ -91,7 +91,7 @@ func (p *Engine) applyChecked(receipt *Receipt, beforeSwap func() error) error {
 		}
 	}
 	for _, rel := range append(append([]string{u.policy.Executable}, u.policy.RequiredPackage...), u.policy.RequiredState...) {
-		path, err := files.Join(stage, rel)
+		path, err := files.RuntimePath(stage, rel)
 		if err != nil {
 			return err
 		}
