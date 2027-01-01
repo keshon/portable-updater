@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -203,7 +202,7 @@ func TestTwoFileLifecycle(t *testing.T) {
 	for _, mode := range []string{"system", "portable", "custom"} {
 		t.Run(mode, func(t *testing.T) {
 			path := portableFixture(t, false)
-			temp := t.TempDir()
+			temp := shortTestPath(t, t.TempDir())
 			put(t, filepath.Join(temp, "foreign"), "untouched")
 			t.Setenv("TEMP", temp)
 			t.Setenv("TMP", temp)
@@ -261,7 +260,15 @@ func TestTwoFileLifecycle(t *testing.T) {
 			if mode == "portable" {
 				expected = filepath.Dir(path)
 			}
-			if !strings.EqualFold(filepath.Dir(lease.dir.path), expected) {
+			want, err := directoryIdentity(expected)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := directoryIdentity(filepath.Dir(lease.dir.path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !os.SameFile(got, want) {
 				t.Fatal("wrong download folder", lease.dir.path, expected)
 			}
 			before := calls.Load()

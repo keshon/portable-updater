@@ -233,16 +233,7 @@ func TestPromoteWindowsPaths(t *testing.T) {
 
 	src := filepath.Join(scratch.path, "runtime")
 	put(t, filepath.Join(src, "app.exe"), "build")
-	input, err := windows.UTF16PtrFromString(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	buf := make([]uint16, 32768)
-	n, err := windows.GetShortPathName(input, &buf[0], uint32(len(buf)))
-	if err != nil || n >= uint32(len(buf)) {
-		t.Fatalf("short path: %v", err)
-	}
-	alias := windows.UTF16ToString(buf)
+	alias := shortTestPath(t, src)
 	if alias == src {
 		// Volumes without 8.3 names still exercise mixed path forms.
 		alias = filepath.Join(filepath.Base(scratch.path), "runtime")
@@ -253,4 +244,18 @@ func TestPromoteWindowsPaths(t *testing.T) {
 	if read(t, filepath.Join(dest, "app.exe")) != "build" {
 		t.Fatal("lost build")
 	}
+}
+
+func shortTestPath(t *testing.T, src string) string {
+	t.Helper()
+	input, err := windows.UTF16PtrFromString(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]uint16, 32768)
+	n, err := windows.GetShortPathName(input, &buf[0], uint32(len(buf)))
+	if err != nil || n >= uint32(len(buf)) {
+		t.Fatalf("short path: %v", err)
+	}
+	return windows.UTF16ToString(buf)
 }
