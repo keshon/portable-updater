@@ -12,7 +12,6 @@ import (
 	"github.com/keshon/portable-updater/internal/files"
 	"github.com/keshon/portable-updater/internal/platform"
 	"github.com/keshon/portable-updater/internal/release"
-	"golang.org/x/sys/windows"
 )
 
 const ReaderVersion = 4
@@ -138,7 +137,6 @@ func Replace(path string, next Instance, original *Config) (result error) {
 		return err
 	}
 
-	var flags uint32 = windows.MOVEFILE_WRITE_THROUGH
 	if original != nil {
 		current, err := Load(path)
 		if err != nil {
@@ -155,17 +153,9 @@ func Replace(path string, next Instance, original *Config) (result error) {
 		if !bytes.Equal(before, disk) {
 			return errors.New("settings changed on disk, reopen the updater")
 		}
-		flags |= windows.MOVEFILE_REPLACE_EXISTING
+
 	} else if files.Exists(path) {
 		return errors.New("updater.json already exists, reopen the updater")
 	}
-	from, err := windows.UTF16PtrFromString(f.Name())
-	if err != nil {
-		return err
-	}
-	to, err := windows.UTF16PtrFromString(path)
-	if err != nil {
-		return err
-	}
-	return windows.MoveFileEx(from, to, flags)
+	return platform.Move(f.Name(), path, original != nil)
 }

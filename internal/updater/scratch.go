@@ -204,7 +204,7 @@ func (p *Engine) downloadFolder() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if files.Within(strings.ToLower(protected), strings.ToLower(parent)) {
+		if files.Within(files.PathKey(protected), files.PathKey(parent)) {
 			return "", fmt.Errorf("choose a temporary folder outside %s", protected)
 		}
 	}

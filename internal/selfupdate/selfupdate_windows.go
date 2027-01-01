@@ -47,13 +47,6 @@ func Start(ctx context.Context, executable, current string, out io.Writer) error
 	return start(ctx, executable, current, out, nil)
 }
 
-// Offer pins the release shown in the confirmation dialog.
-type Offer struct {
-	Tag, Digest              string
-	Size                     int64
-	Available, StableCurrent bool
-}
-
 func Check(ctx context.Context, current string) (Offer, error) {
 	_, offer, err := latest(ctx, current, nil)
 	return offer, err

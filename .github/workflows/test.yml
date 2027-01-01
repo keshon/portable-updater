@@ -1,4 +1,4 @@
-name: Windows checks
+name: Windows and Linux checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -6,6 +6,21 @@ concurrency:
   group: windows-checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+      - run: go test -timeout 2m ./...
+      - run: go vet ./...
+      - run: go build -trimpath -o updater ./cmd/portable-updater
+      - run: ./updater --version
   test:
     runs-on: windows-latest
     timeout-minutes: 10

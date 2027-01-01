@@ -133,6 +133,9 @@ func resolve(path string, instance Instance) (*Config, error) {
 	if adapter.Platform != runtime.GOOS || adapter.Architecture != runtime.GOARCH {
 		return nil, errors.New("adapter platform does not match this executable")
 	}
+	if runtime.GOOS == "linux" && (adapter.Version.Kind != "artifact-sha256" || adapter.Package == "executable-unpack" || adapter.Source.Provider != "github") {
+		return nil, errors.New("Linux requires a GitHub archive with artifact-sha256 rules")
+	}
 	if adapter.Version.Kind != "windows-file-version" && adapter.Version.Kind != "artifact-sha256" {
 		return nil, errors.New("unsupported version detector")
 	}
@@ -197,7 +200,7 @@ func resolve(path string, instance Instance) (*Config, error) {
 		return nil, e
 	}
 	first := strings.ToLower(strings.Split(filepath.ToSlash(instance.Runtime), "/")[0])
-	if strings.HasPrefix(first, "updater.") || first == ".updater" {
+	if runtime.GOOS == "linux" && first == "updater" || strings.HasPrefix(first, "updater.") || first == ".updater" {
 		return nil, errors.New("runtime overlaps updater storage")
 	}
 	if strings.EqualFold(instance.Runtime, "util") || strings.HasPrefix(strings.ToLower(filepath.ToSlash(instance.Runtime)), "util/") || strings.EqualFold(instance.Runtime, "tmp") || strings.HasPrefix(strings.ToLower(filepath.ToSlash(instance.Runtime)), "tmp/") {
@@ -217,11 +220,11 @@ func resolve(path string, instance Instance) (*Config, error) {
 
 	// Overlapping preservation roots make replacement ambiguous; reject them.
 	for i, a := range adapter.Preserve {
-		if files.Within(strings.ToLower(filepath.Clean(filepath.FromSlash(a))), strings.ToLower(filepath.Clean(filepath.FromSlash(adapter.Executable)))) {
+		if files.Within(files.PathKey(filepath.Clean(filepath.FromSlash(a))), files.PathKey(filepath.Clean(filepath.FromSlash(adapter.Executable)))) {
 			return nil, errors.New("preservation path contains the runtime entry point")
 		}
 		for j, b := range adapter.Preserve {
-			if i != j && files.Within(strings.ToLower(filepath.Clean(a)), strings.ToLower(filepath.Clean(b))) {
+			if i != j && files.Within(files.PathKey(filepath.Clean(a)), files.PathKey(filepath.Clean(b))) {
 				return nil, errors.New("overlapping preservation paths")
 			}
 		}

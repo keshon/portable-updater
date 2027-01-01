@@ -1,7 +1,6 @@
 package updater
 
 import (
-	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -19,25 +18,6 @@ import (
 	"github.com/keshon/portable-updater/internal/files"
 	"github.com/keshon/portable-updater/internal/release"
 )
-
-func archiveBytes(t *testing.T, entries map[string][]byte) []byte {
-	t.Helper()
-	var body bytes.Buffer
-	z := zip.NewWriter(&body)
-	for name, data := range entries {
-		w, e := z.Create(name)
-		if e != nil {
-			t.Fatal(e)
-		}
-		if _, e = w.Write(data); e != nil {
-			t.Fatal(e)
-		}
-	}
-	if e := z.Close(); e != nil {
-		t.Fatal(e)
-	}
-	return body.Bytes()
-}
 
 func TestCompanionArchivesAreOneTransaction(t *testing.T) {
 	for _, mode := range []string{"success", "collision", "bad-digest", "missing-file", "missing-selection"} {

@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"golang.org/x/sys/windows"
+	"github.com/keshon/portable-updater/internal/platform"
 )
 
 type installPolicy struct {
@@ -35,15 +35,7 @@ func (u *transaction) rename(from, to string) error {
 	if u.renamePath != nil {
 		return u.renamePath(from, to)
 	}
-	src, err := windows.UTF16PtrFromString(from)
-	if err != nil {
-		return err
-	}
-	dst, err := windows.UTF16PtrFromString(to)
-	if err != nil {
-		return err
-	}
-	return windows.MoveFileEx(src, dst, windows.MOVEFILE_WRITE_THROUGH)
+	return platform.Move(from, to, false)
 }
 
 func (u *transaction) runtime() string {

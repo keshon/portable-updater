@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -115,7 +116,10 @@ func Run(path, version, start string, in io.Reader, out io.Writer) error {
 	return errors.Join(err, m.downloads.Close())
 }
 func (m *model) Init() tea.Cmd {
-	check := m.checkSelf()
+	var check tea.Cmd
+	if runtime.GOOS == "windows" {
+		check = m.checkSelf()
+	}
 	if m.startup {
 		return tea.Batch(check, m.begin("install", ""))
 	}
@@ -423,6 +427,9 @@ func (m *model) key(key string) tea.Cmd {
 			case 4:
 				m.openStorage()
 			case 5:
+				if runtime.GOOS != "windows" {
+					return tea.Quit
+				}
 				m.show(selfUpdate)
 				if !m.self.checking && !m.self.offer.Available {
 					return m.checkSelf()

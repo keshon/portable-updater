@@ -63,6 +63,8 @@ Use Windows x64 with an existing portable application and a writable parent fold
 
 ## Documentation
 
+- [Windows and Linux roadmap](docs/cross-platform.md)
+
 - [Running](docs/running.md) - setup, configuration, ordinary use, storage and troubleshooting.
 - [Update the updater itself](docs/running.md#update-portable-updater) from **Menu → Update Portable Updater** or with `updater.exe --self-update`.
 - [Architecture](docs/architecture.md) - components, update flow, state ownership and recovery.

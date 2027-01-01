@@ -27,7 +27,7 @@ func (m *model) openStorage() {
 func (m *model) storageRows() []string {
 	folder := "System TEMP"
 	if m.draft.Scratch == "portable" {
-		folder = "Beside updater.exe"
+		folder = "Beside the updater"
 	} else if m.draft.Scratch != "" {
 		folder = "Custom"
 	}
@@ -130,7 +130,7 @@ func (m *model) storagePanel(left, right *panel, split bool) {
 		input.SetWidth(max(4, left.width-8))
 		left.row(input.View(), accent, surface, false)
 		left.gap()
-		right.paragraph("Leave this blank to use Windows TEMP. Type portable to download beside updater.exe, or enter a full folder path.", text)
+		right.paragraph("Leave this blank to use the system temp folder. Type portable to download beside the updater, or enter a full folder path.", text)
 		right.gap()
 		right.paragraph("Example   D:\\Temp", accent)
 		return

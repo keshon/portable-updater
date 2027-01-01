@@ -14,14 +14,14 @@ import (
 func scratchPrefix(owner string) string { return "updater.tmp-" + owner + "-" }
 
 // The installation lock serializes preparation. A review can outlive that
-// lock, so it holds a separate Windows mutex on its download directory.
+// lock, so it holds a separate lock on its download directory.
 func (p *Engine) cleanInterruptedWork() error {
 	owner, err := platform.DirectoryID(p.root)
 	if err != nil {
 		return err
 	}
 	parents := []string{p.root}
-	if temp, e := p.downloadFolder(); e == nil && !strings.EqualFold(temp, p.root) {
+	if temp, e := p.downloadFolder(); e == nil && !files.SamePath(temp, p.root) {
 		parents = append(parents, temp)
 	}
 	for _, parent := range parents {
@@ -37,7 +37,7 @@ func (p *Engine) cleanInterruptedWork() error {
 			if err != nil {
 				return err
 			}
-			if err = p.cleanOrphan(path, strings.EqualFold(parent, p.root)); err != nil {
+			if err = p.cleanOrphan(path, files.SamePath(parent, p.root)); err != nil {
 				return fmt.Errorf("cannot clean %s: %w", path, err)
 			}
 		}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/keshon/portable-updater/internal/config"
@@ -70,14 +71,14 @@ func (s repositorySetup) configure(ctx context.Context, home string, out io.Writ
 }
 
 func (s repositorySetup) configuration(repo string) (config.Instance, error) {
-	if s.runtime == "" || !strings.EqualFold(filepath.Ext(s.entry), ".exe") || len(s.assets) < 1 || len(s.assets) > 5 {
+	if s.runtime == "" || s.entry == "" || runtime.GOOS == "windows" && !strings.EqualFold(filepath.Ext(s.entry), ".exe") || len(s.assets) < 1 || len(s.assets) > 5 {
 		return config.Instance{}, errors.New("specify --runtime, --entry and one to five --asset rules")
 	}
 	rules := config.Adapter{
 		Schema:          1,
 		ID:              "github-" + strings.ReplaceAll(repo, "/", "-"),
-		Platform:        "windows",
-		Architecture:    "amd64",
+		Platform:        runtime.GOOS,
+		Architecture:    runtime.GOARCH,
 		Executable:      s.entry,
 		RequiredPackage: []string{s.entry},
 		Preserve:        []string{},

@@ -68,11 +68,11 @@ func (m *model) fieldInfo(field int) (string, string, string) {
 	case 4:
 		return "Application folder", "Enter the folder to replace, relative to the path below. Keep models and personal files outside this folder.", filepath.Dir(m.path)
 	case 5:
-		return "Executable", "Enter the program you launch, relative to the application folder. Include any subfolders.", "llama-server.exe"
+		return "Executable", "Enter the program you launch, relative to the application folder. Include any subfolders.", "bin/server"
 	case 6:
 		return "Keep", "Copy these files or folders into the new version, replacing its defaults. Use | between paths.", "settings.ini | config"
 	case 7:
-		return "Extra backups", "Back up these paths from the folder containing updater.exe before installing. Copies stay in updater.backups until you remove them. Use | between paths.", "data/saves | profiles"
+		return "Extra backups", "Back up these paths from the folder containing the updater before installing. Copies stay in updater.backups until you remove them. Use | between paths.", "data/saves | profiles"
 	case 8:
 		return "Required files", "Installation stops if a listed file is missing from the new build. Separate paths with |", "llama.dll | ggml.dll"
 	default:

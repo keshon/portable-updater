@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +22,9 @@ import (
 )
 
 func TestLocalSetup(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows application template")
+	}
 	root := t.TempDir()
 	dir := filepath.Join(root, "llama")
 	if err := os.Mkdir(dir, 0755); err != nil {
@@ -402,7 +406,7 @@ func TestStorageHelp(t *testing.T) {
 			cursor int
 			phrase string
 		}{
-			{menu, 4, "Storage"}, {storage, 0, "Downloads"}, {storage, 1, "Rollback"}, {folderInput, 0, "Windows TEMP"},
+			{menu, 4, "Storage"}, {storage, 0, "Downloads"}, {storage, 1, "Rollback"}, {folderInput, 0, "system temp"},
 		} {
 			m.show(tc.page)
 			m.cursor = tc.cursor
@@ -696,6 +700,9 @@ func TestReviewOutcomes(t *testing.T) {
 }
 
 func TestSelfUpdateConsent(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows self-update")
+	}
 	m := draftModel()
 	m.self.ctx = t.Context()
 	m.show(menu)

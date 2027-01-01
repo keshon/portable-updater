@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"unicode"
@@ -50,7 +51,11 @@ func (m *model) rows() []string {
 		if !m.canRestore {
 			restore += " (unavailable)"
 		}
-		return []string{"Update now", "Settings", "Preview changes", restore, "Storage", "Update Portable Updater", "Exit"}
+		actions := []string{"Update now", "Settings", "Preview changes", restore, "Storage"}
+		if runtime.GOOS == "windows" {
+			actions = append(actions, "Update Portable Updater")
+		}
+		return append(actions, "Exit")
 	case storage:
 		return m.storageRows()
 	case settings:
@@ -245,6 +250,9 @@ func (m *model) contextHint() string {
 	hints := []string{"Check for a new build and install it. You can review changes to local files first.", "Choose where updates come from and which files you want to keep.", "Download the build and compare it with your files. You decide whether to install it.", "Replace the application folder with the saved copy, including its settings.", "Choose where downloads go and whether to save a copy for rollback.", "Check for a stable release of Portable Updater. Only this copy of updater.exe will change.", "Close the updater."}
 	if !m.canRestore {
 		hints[3] = "There is no saved version. To keep one next time, open Storage before updating."
+	}
+	if m.cursor == len(m.rows())-1 {
+		return "Close the updater."
 	}
 	if m.cursor < len(hints) {
 		return hints[m.cursor]

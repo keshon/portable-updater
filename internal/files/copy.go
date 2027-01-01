@@ -18,7 +18,11 @@ func CopyFile(src, dst string) error {
 		return e
 	}
 	defer in.Close()
-	out, e := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	info, e := in.Stat()
+	if e != nil {
+		return e
+	}
+	out, e := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm()&0755)
 	if e != nil {
 		return e
 	}

@@ -18,7 +18,7 @@ func extractFile(dst, name string, mode fs.FileMode, open func() (io.ReadCloser,
 	if e != nil {
 		return e
 	}
-	key := strings.ToLower(filepath.Clean(p))
+	key := PathKey(filepath.Clean(p))
 	if seen[key] {
 		return fmt.Errorf("duplicate archive path: %s", name)
 	}
@@ -37,7 +37,7 @@ func extractFile(dst, name string, mode fs.FileMode, open func() (io.ReadCloser,
 		return e
 	}
 	defer r.Close()
-	w, e := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	w, e := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644|mode.Perm()&0111)
 	if e != nil {
 		return e
 	}

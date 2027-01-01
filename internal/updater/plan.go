@@ -12,8 +12,8 @@ import (
 
 	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/files"
+	"github.com/keshon/portable-updater/internal/platform"
 	"github.com/keshon/portable-updater/internal/release"
-	"golang.org/x/sys/windows"
 )
 
 var ErrReview = errors.New("local files need review, run --preview before using --approve")
@@ -183,12 +183,8 @@ func (p *Engine) checkSpace(plan *Plan) error {
 }
 
 func requireFree(folder string, needed int64) error {
-	path, err := windows.UTF16PtrFromString(folder)
+	free, err := platform.FreeBytes(folder)
 	if err != nil {
-		return err
-	}
-	var free uint64
-	if err = windows.GetDiskFreeSpaceEx(path, &free, nil, nil); err != nil {
 		return err
 	}
 	if needed < 0 || uint64(needed) > free {

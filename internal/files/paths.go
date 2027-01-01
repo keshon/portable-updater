@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -13,6 +14,20 @@ import (
 func Stamp() string { return time.Now().UTC().Format("20060102T150405.000000000Z") }
 
 func Exists(p string) bool { _, e := os.Lstat(p); return e == nil }
+
+func PathKey(path string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(path)
+	}
+	return path
+}
+
+func SamePath(a, b string) bool {
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
 
 func Within(base, p string) bool {
 	r, e := filepath.Rel(base, p)

@@ -4,11 +4,15 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 func TestExecutableUnpackPolicy(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows application template")
+	}
 	for _, mode := range []string{"valid", "valid-numeric", "unknown-format", "optional-checksum", "missing-destination", "duplicate-destination", "unknown-placeholder", "empty-arguments", "archive-with-arguments", "unpack-with-companions", "entrypoint-preservation", "ancestor-preservation"} {
 		t.Run(mode, func(t *testing.T) {
 			root := t.TempDir()

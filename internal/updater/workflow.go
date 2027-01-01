@@ -2,7 +2,6 @@ package updater
 
 import (
 	"context"
-	"debug/pe"
 	"errors"
 	"fmt"
 	"io"
@@ -33,15 +32,7 @@ func (p *Engine) validateCandidate(path string, expected Version) error {
 		}
 	}
 	if p.Adapter.Version.Kind == "artifact-sha256" {
-		f, err := pe.Open(filepath.Join(path, p.policy.Executable))
-		if err != nil {
-			return fmt.Errorf("candidate is not a Windows executable: %w", err)
-		}
-		defer f.Close()
-		if f.Machine != pe.IMAGE_FILE_MACHINE_AMD64 {
-			return errors.New("candidate is not Windows x64")
-		}
-		return nil
+		return platform.ValidateBinary(filepath.Join(path, p.policy.Executable))
 	}
 	value, err := p.fileVersion(filepath.Join(path, p.policy.Executable))
 	if err != nil {

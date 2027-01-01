@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -169,6 +170,9 @@ func TestCandidateWrongVersionRefused(t *testing.T) {
 }
 
 func TestInlineRules(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows application template")
+	}
 	path := filepath.Join(t.TempDir(), "updater.json")
 	data, err := os.ReadFile("../../examples/pcsx2.json")
 	if err != nil {
@@ -190,4 +194,23 @@ func TestInlineRules(t *testing.T) {
 	if _, err = p.checked(config.Backup{Path: "game"}, "previous"); err == nil {
 		t.Fatal("foreign folder accepted")
 	}
+}
+
+func archiveBytes(t *testing.T, entries map[string][]byte) []byte {
+	t.Helper()
+	var body bytes.Buffer
+	z := zip.NewWriter(&body)
+	for name, data := range entries {
+		w, e := z.Create(name)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if _, e = w.Write(data); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if e := z.Close(); e != nil {
+		t.Fatal(e)
+	}
+	return body.Bytes()
 }

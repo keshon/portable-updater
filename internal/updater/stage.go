@@ -85,12 +85,12 @@ func (u *transaction) stageCandidate(source string, scratch *operationScratch) e
 			if e != nil {
 				return e
 			}
-			if !d.IsDir() && strings.EqualFold(d.Name(), filepath.Base(u.policy.Executable)) {
+			if !d.IsDir() && files.SamePath(d.Name(), filepath.Base(u.policy.Executable)) {
 				root := p
 				for range strings.Split(filepath.ToSlash(u.policy.Executable), "/") {
 					root = filepath.Dir(root)
 				}
-				if (u.policy.Subtree == "" || strings.EqualFold(unpack, root)) && files.Within(unpack, root) && strings.EqualFold(filepath.Join(root, filepath.FromSlash(u.policy.Executable)), p) {
+				if (u.policy.Subtree == "" || files.SamePath(unpack, root)) && files.Within(unpack, root) && files.SamePath(filepath.Join(root, filepath.FromSlash(u.policy.Executable)), p) {
 					matches = append(matches, root)
 				}
 			}

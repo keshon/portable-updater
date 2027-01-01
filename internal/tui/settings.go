@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -58,7 +59,7 @@ func load(path string) (*config.Config, config.Instance, error) {
 		draft.StrictLatest = profile.Adapter.Source.Provider == "github"
 		return nil, draft, nil
 	}
-	adapter := config.Adapter{Schema: 1, ID: "custom", Platform: "windows", Architecture: "amd64", Source: release.Source{Provider: "github", Checksum: "required"}, Preserve: []string{}, RequiredState: []string{}, RequiredPackage: []string{}}
+	adapter := config.Adapter{Schema: 1, ID: "custom", Platform: runtime.GOOS, Architecture: runtime.GOARCH, Source: release.Source{Provider: "github", Checksum: "required"}, Preserve: []string{}, RequiredState: []string{}, RequiredPackage: []string{}}
 	adapter.Version.Kind = "artifact-sha256"
 	return nil, config.Instance{Schema: config.ReaderVersion, MinReader: config.ReaderVersion, Name: filepath.Base(root), Channel: "stable", Rules: &adapter, StrictLatest: true, Saves: []string{}}, nil
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/files"
@@ -67,7 +66,7 @@ func (p *Engine) receiptMatches(selected release.Selection, executableHash strin
 
 func (p *Engine) preserved(rel string) bool {
 	for _, keep := range p.policy.Preserve {
-		if files.Within(strings.ToLower(filepath.Clean(filepath.FromSlash(keep))), strings.ToLower(filepath.Clean(rel))) {
+		if files.Within(files.PathKey(filepath.Clean(filepath.FromSlash(keep))), files.PathKey(filepath.Clean(rel))) {
 			return true
 		}
 	}
