@@ -17,6 +17,7 @@ import (
 	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/files"
 	"github.com/keshon/portable-updater/internal/release"
+	"golang.org/x/sys/windows"
 )
 
 func TestKoboldStorage(t *testing.T) {
@@ -214,5 +215,42 @@ func TestPCSX2Storage(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Logf("%s work=%d metadata=%d", step, n, provider.calls)
+	}
+}
+
+func TestPromoteWindowsPaths(t *testing.T) {
+	parent := t.TempDir()
+	t.Chdir(parent)
+	scratch, err := newScratch(parent, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(parent, "next")
+	put(t, "outside/app.exe", "foreign")
+	if err := scratch.promote("outside", dest); err == nil || files.Exists(dest) {
+		t.Fatal("promoted unrelated directory")
+	}
+
+	src := filepath.Join(scratch.path, "runtime")
+	put(t, filepath.Join(src, "app.exe"), "build")
+	input, err := windows.UTF16PtrFromString(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]uint16, 32768)
+	n, err := windows.GetShortPathName(input, &buf[0], uint32(len(buf)))
+	if err != nil || n >= uint32(len(buf)) {
+		t.Fatalf("short path: %v", err)
+	}
+	alias := windows.UTF16ToString(buf)
+	if alias == src {
+		// Volumes without 8.3 names still exercise mixed path forms.
+		alias = filepath.Join(filepath.Base(scratch.path), "runtime")
+	}
+	if err := scratch.promote(alias, dest); err != nil {
+		t.Fatalf("promote %s: %v", alias, err)
+	}
+	if read(t, filepath.Join(dest, "app.exe")) != "build" {
+		t.Fatal("lost build")
 	}
 }

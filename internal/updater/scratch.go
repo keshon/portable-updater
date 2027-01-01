@@ -60,7 +60,12 @@ func (s *operationScratch) promote(src, dest string) error {
 	if err != nil {
 		return err
 	}
-	if !files.Within(root, src) {
+	// Windows TEMP may use an 8.3 alias for an ancestor of both paths.
+	candidate, err := files.Canonical(src)
+	if err != nil {
+		return err
+	}
+	if !files.Within(root, candidate) {
 		return errors.New("candidate outside operation directory")
 	}
 	if err := files.ValidateTree(src); err != nil {
