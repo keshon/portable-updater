@@ -1,6 +1,6 @@
 # Architecture
 
-One Windows x64 executable serves both the Bubble Tea interface and the CLI. Both call the same engine for one installation.
+One native executable per installation serves both the Bubble Tea interface and the CLI. Both call the same engine for one installation.
 
 | Component | Responsibility |
 | --- | --- |
@@ -10,20 +10,20 @@ One Windows x64 executable serves both the Bubble Tea interface and the CLI. Bot
 | `internal/config` | Validate schema 4, resolve paths and atomically replace settings and generated state. |
 | `internal/release`, `internal/download` | Resolve GitHub, Forgejo and JSON feeds, pin assets and verify downloads. |
 | `internal/updater` | Plan changes, prepare one replacement tree, preserve local data and coordinate recovery. |
-| `internal/platform`, `internal/files` | Windows folder identity, locking, process guards, archive limits and path checks. |
+| `internal/platform`, `internal/files` | Platform-specific folder identity, locking, process guards, archive limits and path checks. |
 | `internal/selfupdate` | Verify a release and hand off to the staged executable. |
 
 ## Storage lifetime
 
-At rest the default installation has `updater.exe` and `updater.json`. Policy and installed evidence share the JSON. An explicit rollback copy and requested backups are independent. Console output stays in the terminal.
+At rest the default installation has `updater.exe` (Linux: `updater`) and `updater.json`. Policy and installed evidence share the JSON. An explicit rollback copy and requested backups are independent. Console output stays in the terminal.
 
-The engine locks the installation by Windows volume and directory file ID. A named mutex disappears when its last handle closes. A separate mutex protects reviewed downloads while the TUI waits for approval. Each preparation uses a private directory on the installation volume. Moving the selected unpacked subtree into the candidate avoids a second full copy. The engine cleans temporary data on return. A later launch can reclaim interrupted work in the installation and configured download folders using ownership records and directory identities.
+The engine locks the installation by Windows volume and directory file ID. A named mutex disappears when its last handle closes. Linux uses device and inode for identity and an advisory flock on an open directory descriptor. A separate lock protects reviewed downloads while the TUI waits for approval. Each preparation uses a private directory on the installation volume. Moving the selected unpacked subtree into the candidate avoids a second full copy. The engine cleans temporary data on return. A later launch can reclaim interrupted work in the installation and configured download folders using ownership records and directory identities.
 
 ## Atomicity and crash recovery
 
-A JSON write serializes the whole document, writes a unique sibling, syncs and closes it, then rechecks the configuration seen by the caller. Windows MoveFileEx publishes the replacement with write-through. First creation refuses an existing file. Other updater processes share the same lock. An unrelated editor does not participate in this protocol. Close the updater before editing by hand.
+A JSON write serializes the whole document, writes a unique sibling, syncs and closes it, then rechecks the configuration seen by the caller. Windows MoveFileEx publishes the replacement with write-through. Linux uses renameat2 with RENAME_NOREPLACE for first creation, rename for replacement and fsync on the parent directory. First creation refuses an existing file. Other updater processes share the same lock. An unrelated editor does not participate in this protocol. Close the updater before editing by hand.
 
-Windows cannot atomically replace two directories and a JSON file in one operation. [The swap protocol](../internal/updater/commit.go) coordinates them.
+Neither platform can atomically replace two directories and a JSON file in one operation. [The swap protocol](../internal/updater/commit.go) coordinates them.
 
 1. Before moving either directory, save a pending record with the runtime path, incoming and outgoing directory identities, matching receipts and any older rollback copy.
 2. Rename the live tree to the outgoing path. Rename the checked incoming tree to the live path.
@@ -38,9 +38,9 @@ Windows cannot atomically replace two directories and a JSON file in one operati
 | Commit recorded, cleanup incomplete | Retry cleanup without swapping again. |
 | Conflicting or replaced directories | Stop and preserve the available copies. |
 
-[Process-exit tests](../internal/updater/commit_windows_test.go) cover update and rollback at the rename boundaries. They simulate process death on Windows. Physical power loss, faulty storage and arbitrary third-party writes are outside that evidence.
+[Process-exit tests](../internal/updater/commit_test.go) cover update and rollback at the rename boundaries. They simulate process death on Windows and Linux. Physical power loss, faulty storage and arbitrary third-party writes are outside that evidence.
 
-## Self-update
+## Windows self-update
 
 The [self-update command](running.md#update-portable-updater) uses the stable GitHub release of `keshon/portable-updater` and expects `portable-updater-vX.Y.Z-windows-x64.zip`. The current executable creates a temporary `updater.self-*` directory beside itself so the replacement stays on the same volume. The downloaded executable acts as its own helper.
 

@@ -68,12 +68,18 @@ func (m *model) fieldInfo(field int) (string, string, string) {
 	case 4:
 		return "Application folder", "Enter the folder to replace, relative to the path below. Keep models and personal files outside this folder.", filepath.Dir(m.path)
 	case 5:
-		return "Executable", "Enter the program you launch, relative to the application folder. Include any subfolders.", "bin/server"
+		if m.draft.Rules.Platform == "linux" {
+			return "Executable", "Enter the path to the x86-64 ELF program inside the application folder. It must have execute permission.", "bin/server"
+		}
+		return "Executable", "Enter the program you launch, relative to the application folder. Include any subfolders.", "llama-server.exe"
 	case 6:
 		return "Keep", "Copy these files or folders into the new version, replacing its defaults. Use | between paths.", "settings.ini | config"
 	case 7:
 		return "Extra backups", "Back up these paths from the folder containing the updater before installing. Copies stay in updater.backups until you remove them. Use | between paths.", "data/saves | profiles"
 	case 8:
+		if m.draft.Rules.Platform == "linux" {
+			return "Required files", "Installation stops if a listed file is missing from the new build. Use | between paths.", "bin/server | lib/libapp.so"
+		}
 		return "Required files", "Installation stops if a listed file is missing from the new build. Separate paths with |", "llama.dll | ggml.dll"
 	default:
 		return "Display name", "This name appears at the top of the screen. Changing it leaves your folders alone.", "llama.cpp"

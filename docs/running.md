@@ -1,6 +1,18 @@
 # Running Portable Updater
 
-## First run
+## Linux preview
+
+Build on Linux x86-64 from the repository root with the Go toolchain described in [conventions](conventions.md). Place the resulting binary beside an existing application folder, on a writable local filesystem with directory locks and renameat2 support.
+
+```sh
+CGO_ENABLED=0 go build -trimpath -o updater ./cmd/portable-updater
+```
+
+From the installation directory run `./updater --settings`. Enter a GitHub repository, choose a ZIP or 7z archive with a published SHA-256 digest, and enter the directory name and relative path to its Linux x86-64 ELF executable. The archive must preserve execute permission and contain no symlinks. Paths are case-sensitive. Add local settings to **Keep**. Press **S** to save. Run `./updater --menu` to enable rollback in Storage and preview changes. Run `./updater` for subsequent updates.
+
+Downloads use the system temporary directory (TMPDIR or /tmp). The running-process check covers visible executables under /proc. Close the app first, especially when using containers or restricted process visibility. Windows presets, executable unpackers and self-update are unavailable. Linux release packages, AppImage and tar.gz are [planned](cross-platform.md).
+
+## Windows first run
 
 Place `updater.exe` beside the folder that contains the program. For llama.cpp this might be `F:\Projects\ai\llamacpp\updater.exe` with the server under `llama\llama-server.exe`. Put models and your launcher outside `llama`. Close the application before continuing.
 

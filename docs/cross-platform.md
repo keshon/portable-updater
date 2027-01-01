@@ -2,6 +2,10 @@
 
 The first target is a native Linux amd64 executable named `updater` beside `updater.json`. Both operating systems share the Go engine, terminal UI, schema and approval rules. Each installation still owns its state. Keep Windows releases working at every step.
 
+## Current scope
+
+Stages 1–3 are implemented for the [Linux preview](running.md#linux-preview). The [native lifecycle test](../internal/updater/lifecycle_linux_test.go) uses a local ZIP and checks preservation, permissions, update and rollback. Stages 4–5 remain open. No live publisher or 7z compatibility is inferred from the ZIP test.
+
 ## 1. Build and CI
 
 Run tests, vet and a native build on both GitHub runners for every push and pull request. Keep the Windows package smoke test. Run Linux checks on Ubuntu with CGO disabled. A cross-build alone cannot verify locking, permissions or rename behavior.

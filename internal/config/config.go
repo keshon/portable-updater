@@ -84,7 +84,7 @@ func Load(path string) (*Config, error) {
 	var instance Instance
 	if err := decodeFile(path, &instance); err != nil {
 		if instance.Schema != 0 && instance.Schema != ReaderVersion {
-			return nil, errors.New("old settings format. Move the old JSON aside and run updater.exe --settings")
+			return nil, errors.New("old settings format. Move the old JSON aside and run the updater with --settings")
 		}
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func resolve(path string, instance Instance) (*Config, error) {
 	}
 	root := filepath.Dir(absolute)
 	if !strings.EqualFold(filepath.Base(absolute), "updater.json") || instance.Schema != ReaderVersion {
-		return nil, errors.New("this version needs updater.json schema 4. Move old settings aside and run updater.exe --settings")
+		return nil, errors.New("this version needs updater.json schema 4. Move old settings aside and run the updater with --settings")
 	}
 	if _, e = files.Join(root, "updater.json"); e != nil {
 		return nil, e
@@ -200,7 +200,7 @@ func resolve(path string, instance Instance) (*Config, error) {
 		return nil, e
 	}
 	first := strings.ToLower(strings.Split(filepath.ToSlash(instance.Runtime), "/")[0])
-	if runtime.GOOS == "linux" && first == "updater" || strings.HasPrefix(first, "updater.") || first == ".updater" {
+	if (runtime.GOOS == "linux" && first == "updater") || strings.HasPrefix(first, "updater.") || first == ".updater" {
 		return nil, errors.New("runtime overlaps updater storage")
 	}
 	if strings.EqualFold(instance.Runtime, "util") || strings.HasPrefix(strings.ToLower(filepath.ToSlash(instance.Runtime)), "util/") || strings.EqualFold(instance.Runtime, "tmp") || strings.HasPrefix(strings.ToLower(filepath.ToSlash(instance.Runtime)), "tmp/") {

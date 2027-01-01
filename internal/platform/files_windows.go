@@ -1,6 +1,11 @@
 package platform
 
-import "golang.org/x/sys/windows"
+import (
+	"path/filepath"
+	"strings"
+
+	"golang.org/x/sys/windows"
+)
 
 func Move(from, to string, replace bool) error {
 	src, err := windows.UTF16PtrFromString(from)
@@ -28,4 +33,8 @@ func FreeBytes(folder string) (uint64, error) {
 		return 0, err
 	}
 	return free, nil
+}
+
+func SameVolume(a, b string) (bool, error) {
+	return strings.EqualFold(filepath.VolumeName(a), filepath.VolumeName(b)), nil
 }

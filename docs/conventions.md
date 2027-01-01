@@ -1,6 +1,10 @@
 # Development conventions
 
-## Build and checks
+## Linux development
+
+On Linux amd64 run `CGO_ENABLED=0 go test -timeout 2m ./...`, `go vet ./...` and `CGO_ENABLED=0 go build -trimpath -o updater ./cmd/portable-updater`. CI runs the same native checks and starts the binary with `--version`. Keep OS-specific calls in files ending in _linux.go or _windows.go.
+
+## Windows build and checks
 
 Use a patched Go toolchain on Windows x64. The module language floor is Go 1.26; `go.mod` recommends Go 1.27.4, which Go can download automatically. Dependencies are pinned in `go.mod` and `go.sum`. Run these commands from the repository root:
 

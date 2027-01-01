@@ -132,7 +132,7 @@ func (m *model) storagePanel(left, right *panel, split bool) {
 		left.gap()
 		right.paragraph("Leave this blank to use the system temp folder. Type portable to download beside the updater, or enter a full folder path.", text)
 		right.gap()
-		right.paragraph("Example   D:\\Temp", accent)
+		right.paragraph("System folder   "+os.TempDir(), accent)
 		return
 	}
 	left.heading("Update options")

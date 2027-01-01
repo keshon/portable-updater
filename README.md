@@ -6,7 +6,11 @@ Portable Updater checks for new Windows builds of portable apps, downloads the r
 
 ![llama.cpp setup with the Windows build and CUDA libraries selected](docs/images/setup.svg)
 
-## Quick start
+## Linux preview
+
+Linux x86-64 builds support custom GitHub archive rules. Start with the [Linux setup guide](docs/running.md#linux-preview). The built-in application settings and self-update are currently Windows-only.
+
+## Quick start on Windows
 
 1. Build with `build.cmd` on Windows x64 or extract `updater.exe` from the release ZIP.
 2. Put it in the parent directory of the application files. For example, put it beside the `llama` folder containing `llama-server.exe`.
@@ -39,7 +43,7 @@ This build uses schema 4. Finish any interrupted update with the original build 
 
 These screens use sample data rendered by the TUI. [See how review and approval work](docs/running.md#updates-and-review).
 
-## Included settings
+## Included Windows settings
 
 | Application | Settings |
 | --- | --- |
@@ -59,7 +63,7 @@ The shadPS4 template updates the emulator core in the configured version directo
 
 ## Requirements
 
-Use Windows x64 with an existing portable application and a writable parent folder. Close the application before updating. For KoboldCpp, review the publisher before allowing its downloaded executable to unpack the release.
+For the Windows release, use Windows x64 with an existing portable application and a writable parent folder. Close the application before updating. For KoboldCpp, review the publisher before allowing its downloaded executable to unpack the release.
 
 ## Documentation
 

@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/console"
@@ -195,7 +194,11 @@ func (p *Engine) run(ctx context.Context, display io.Writer, request Request, pl
 	}
 	if request.Approval == "" || request.Downloads == nil {
 		needed := plan.DownloadBytes
-		if strings.EqualFold(filepath.VolumeName(parent), filepath.VolumeName(p.root)) {
+		same, err := platform.SameVolume(parent, p.root)
+		if err != nil {
+			return err
+		}
+		if same {
 			needed += reserve.CopyBytes
 		}
 		if err = requireFree(parent, needed); err != nil {

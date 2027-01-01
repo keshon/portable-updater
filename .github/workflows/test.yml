@@ -3,10 +3,11 @@ on: [push, pull_request]
 permissions:
   contents: read
 concurrency:
-  group: windows-checks-${{ github.ref }}
+  group: platform-checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   linux:
+    name: Linux x64
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -22,6 +23,7 @@ jobs:
       - run: go build -trimpath -o updater ./cmd/portable-updater
       - run: ./updater --version
   test:
+    name: Windows x64
     runs-on: windows-latest
     timeout-minutes: 10
     steps:

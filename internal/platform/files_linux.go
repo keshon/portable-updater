@@ -63,3 +63,14 @@ func FreeBytes(folder string) (uint64, error) {
 	}
 	return st.Bavail * uint64(st.Bsize), nil
 }
+
+func SameVolume(a, b string) (bool, error) {
+	var left, right unix.Stat_t
+	if err := unix.Stat(a, &left); err != nil {
+		return false, err
+	}
+	if err := unix.Stat(b, &right); err != nil {
+		return false, err
+	}
+	return left.Dev == right.Dev, nil
+}
