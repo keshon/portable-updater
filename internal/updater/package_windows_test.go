@@ -63,7 +63,7 @@ func TestExecutableUnpackValidatesBeforeStaging(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			result, err := project.preparePackage(context.Background(), source, Version{})
+			result, err := project.preparePackage(context.Background(), source, u.work, Version{})
 			if strings.HasPrefix(mode, "success") {
 				if err != nil || !files.Exists(filepath.Join(result, "resource.dat")) {
 					t.Fatalf("unpack failed: %v", err)

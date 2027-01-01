@@ -17,13 +17,23 @@ import (
 )
 
 type Instance struct {
-	JSONSchema string   `json:"$schema,omitempty"`
-	Schema     int      `json:"schema"`
-	Name       string   `json:"name"`
-	Adapter    string   `json:"adapter"`
-	Runtime    string   `json:"runtime"`
-	Channel    string   `json:"channel"`
-	Saves      []string `json:"saves"`
+	JSONSchema   string   `json:"$schema,omitempty"`
+	Schema       int      `json:"schema"`
+	Name         string   `json:"name"`
+	KeepPrevious bool     `json:"keep_previous,omitempty"`
+	Scratch      string   `json:"scratch,omitempty"`
+	Rules        *Adapter `json:"rules,omitempty"`
+	MinReader    int      `json:"min_reader,omitempty"`
+	Subtree      string   `json:"subtree,omitempty"`
+	StrictLatest bool     `json:"strict_latest,omitempty"`
+	Runtime      string   `json:"runtime"`
+	Channel      string   `json:"channel"`
+	Saves        []string `json:"saves"`
+
+	// Generated evidence follows the editable settings.
+	Installed *Receipt `json:"installed,omitempty"`
+	Previous  *Backup  `json:"previous,omitempty"`
+	Pending   *Change  `json:"pending,omitempty"`
 }
 type Adapter struct {
 	JSONSchema   string  `json:"$schema,omitempty"`
@@ -49,9 +59,9 @@ type Unpack struct {
 }
 
 type Config struct {
-	Root, Home, Work string
-	Instance         Instance
-	Adapter          Adapter
+	Root, Manifest string
+	Instance       Instance
+	Adapter        Adapter
 }
 
 func decodeFile(path string, target any) error {
@@ -71,39 +81,51 @@ func decodeFile(path string, target any) error {
 	return nil
 }
 func Load(path string) (*Config, error) {
+	var instance Instance
+	if err := decodeFile(path, &instance); err != nil {
+		if instance.Schema != 0 && instance.Schema != ReaderVersion {
+			return nil, errors.New("old settings format. Move the old JSON aside and run updater.exe --settings")
+		}
+		return nil, err
+	}
+	return resolve(path, instance)
+}
+
+func resolve(path string, instance Instance) (*Config, error) {
 	absolute, e := filepath.Abs(path)
 	if e != nil {
 		return nil, e
 	}
-	home := filepath.Dir(absolute)
-	if !strings.EqualFold(filepath.Base(home), "portable-update") || !strings.EqualFold(filepath.Base(filepath.Dir(home)), "util") {
-		return nil, errors.New("configuration must be stored under util/portable-update")
+	root := filepath.Dir(absolute)
+	if !strings.EqualFold(filepath.Base(absolute), "updater.json") || instance.Schema != ReaderVersion {
+		return nil, errors.New("this version needs updater.json schema 4. Move old settings aside and run updater.exe --settings")
 	}
-	root := filepath.Dir(filepath.Dir(home))
-	work, e := files.Join(root, "tmp/portable-update")
-	if e != nil {
+	if _, e = files.Join(root, "updater.json"); e != nil {
 		return nil, e
 	}
-	if _, e = files.Join(root, "util/portable-update"); e != nil {
+	if e = checkOldSwap(root); e != nil {
 		return nil, e
 	}
-	var instance Instance
-	if e = decodeFile(absolute, &instance); e != nil {
-		return nil, e
-	}
-	if instance.Schema != 2 {
-		return nil, errors.New("unsupported container configuration schema")
+	if instance.Scratch != "" && instance.Scratch != "portable" && !filepath.IsAbs(instance.Scratch) {
+		return nil, errors.New("use portable or an absolute temporary folder path")
 	}
 	if instance.Channel != "nightly" && instance.Channel != "stable" && instance.Channel != "latest" {
 		return nil, errors.New("channel must be stable, nightly or latest")
 	}
-	adapterPath, e := files.Join(home, instance.Adapter)
-	if e != nil {
-		return nil, e
+	if instance.MinReader != ReaderVersion || instance.Rules == nil || instance.Name == "" {
+		return nil, errors.New("schema 4 requires name, min_reader 4 and inline rules only")
 	}
-	var adapter Adapter
-	if e = decodeFile(adapterPath, &adapter); e != nil {
-		return nil, e
+	adapter := *instance.Rules
+	if instance.Subtree != "" {
+		if _, e = files.Relative(instance.Subtree); e != nil {
+			return nil, e
+		}
+		if adapter.Package == "executable-unpack" {
+			return nil, errors.New("subtree requires an archive")
+		}
+	}
+	if instance.StrictLatest && adapter.Source.Provider != "github" {
+		return nil, errors.New("strict_latest requires GitHub")
 	}
 	if adapter.Schema != 1 {
 		return nil, errors.New("unsupported adapter schema")
@@ -174,6 +196,10 @@ func Load(path string) (*Config, error) {
 	if _, e = regexp.Compile(adapter.Source.AssetPattern); e != nil {
 		return nil, e
 	}
+	first := strings.ToLower(strings.Split(filepath.ToSlash(instance.Runtime), "/")[0])
+	if strings.HasPrefix(first, "updater.") || first == ".updater" {
+		return nil, errors.New("runtime overlaps updater storage")
+	}
 	if strings.EqualFold(instance.Runtime, "util") || strings.HasPrefix(strings.ToLower(filepath.ToSlash(instance.Runtime)), "util/") || strings.EqualFold(instance.Runtime, "tmp") || strings.HasPrefix(strings.ToLower(filepath.ToSlash(instance.Runtime)), "tmp/") {
 		return nil, errors.New("runtime overlaps updater")
 	}
@@ -200,5 +226,5 @@ func Load(path string) (*Config, error) {
 			}
 		}
 	}
-	return &Config{Root: root, Home: home, Work: work, Instance: instance, Adapter: adapter}, nil
+	return &Config{Manifest: absolute, Root: root, Instance: instance, Adapter: adapter}, nil
 }

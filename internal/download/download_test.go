@@ -30,9 +30,19 @@ func TestParallelRangesAssembledInOrder(t *testing.T) {
 		serveRange(w, r, data)
 	})
 	downloader.workers = 8
+	var samples []int64
+	downloader.Progress = func(a release.Asset, n int64) {
+		if n < 0 || n > a.Size || len(samples) > 0 && n < samples[len(samples)-1] {
+			t.Fatal(n)
+		}
+		samples = append(samples, n)
+	}
 	p := filepath.Join(t.TempDir(), "package.7z")
 	if e := downloader.Fetch(context.Background(), testAsset(data, server.URL), p, io.Discard); e != nil {
 		t.Fatal(e)
+	}
+	if len(samples) < 3 || samples[0] != 0 || samples[len(samples)-1] != int64(len(data)) {
+		t.Fatal(samples)
 	}
 	if read(t, p) != string(data) || calls.Load() < 8 {
 		t.Fatal("parallel archive order/content incorrect")

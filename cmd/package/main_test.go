@@ -4,8 +4,6 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"fmt"
-	bundle "github.com/keshon/portable-updater"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +12,7 @@ import (
 
 func TestPackageIncludesExecutableLicensesAndMatchingChecksum(t *testing.T) {
 	root := t.TempDir()
-	binary := filepath.Join(root, "portable-update.exe")
+	binary := filepath.Join(root, "updater.exe")
 	if err := os.WriteFile(binary, []byte("fixture executable"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -41,24 +39,12 @@ func TestPackageIncludesExecutableLicensesAndMatchingChecksum(t *testing.T) {
 	for _, f := range r.File {
 		seen[f.Name] = true
 	}
-	for _, name := range []string{"portable-update.exe", "LICENSE", "THIRD-PARTY-LICENSES.txt", "START-HERE.txt"} {
+	for _, name := range []string{"updater.exe", "LICENSE", "THIRD-PARTY-LICENSES.txt", "START-HERE.txt"} {
 		if !seen[name] {
 			t.Fatalf("missing %s", name)
 		}
 	}
 	wantCount := 4
-	for _, pattern := range []string{"adapters/*.json", "schemas/*.json"} {
-		names, err := fs.Glob(bundle.Files, pattern)
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantCount += len(names)
-		for _, name := range names {
-			if !seen[name] {
-				t.Fatalf("missing bundled definition %s", name)
-			}
-		}
-	}
 	if len(seen) != wantCount {
 		t.Fatal("unexpected distribution contents")
 	}
@@ -72,7 +58,7 @@ func TestPackageIncludesExecutableLicensesAndMatchingChecksum(t *testing.T) {
 
 func TestPackagingFailureRemovesOnlyNewArchive(t *testing.T) {
 	root := t.TempDir()
-	binary := filepath.Join(root, "portable-update.exe")
+	binary := filepath.Join(root, "updater.exe")
 	if err := os.WriteFile(binary, []byte("fixture executable"), 0644); err != nil {
 		t.Fatal(err)
 	}

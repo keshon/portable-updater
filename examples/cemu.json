@@ -1,10 +1,41 @@
 {
-  "schema": 2,
+  "schema": 4,
   "name": "Cemu portable game",
-  "adapter": "adapters/cemu-windows.json",
   "runtime": "cemu",
   "channel": "stable",
-  "saves": [
-    "data/mlc01/usr/save"
-  ]
+  "saves": [],
+  "min_reader": 4,
+  "rules": {
+    "schema": 1,
+    "id": "cemu-windows-x64",
+    "display_name": "Cemu",
+    "platform": "windows",
+    "architecture": "amd64",
+    "executable": "Cemu.exe",
+    "version": {
+      "kind": "artifact-sha256"
+    },
+    "source": {
+      "provider": "github",
+      "repository": "cemu-project/Cemu",
+      "asset_pattern": "^cemu-.*-windows-x64\\.zip$",
+      "checksum": "when-published"
+    },
+    "preserve": [
+      "settings.xml",
+      "controllerProfiles",
+      "gameProfiles",
+      "graphicPacks",
+      "sharedFonts",
+      "shaderCache",
+      "memorySearcher"
+    ],
+    "required_package": [
+      "Cemu.exe",
+      "resources"
+    ],
+    "required_state": [
+      "settings.xml"
+    ]
+  }
 }

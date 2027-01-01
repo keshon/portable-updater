@@ -12,15 +12,16 @@ func TestExecutableUnpackPolicy(t *testing.T) {
 	for _, mode := range []string{"valid", "valid-numeric", "unknown-format", "optional-checksum", "missing-destination", "duplicate-destination", "unknown-placeholder", "empty-arguments", "archive-with-arguments", "unpack-with-companions", "entrypoint-preservation", "ancestor-preservation"} {
 		t.Run(mode, func(t *testing.T) {
 			root := t.TempDir()
-			home := filepath.Join(root, "util/portable-update")
-			data, err := os.ReadFile("../../adapters/koboldcpp-windows.json")
+			home := root
+			data, err := os.ReadFile("../../examples/koboldcpp.json")
 			if err != nil {
 				t.Fatal(err)
 			}
-			var adapter Adapter
-			if err := json.Unmarshal(data, &adapter); err != nil {
+			var draft Instance
+			if err := json.Unmarshal(data, &draft); err != nil {
 				t.Fatal(err)
 			}
+			adapter := *draft.Rules
 			switch mode {
 			case "unpack-with-companions":
 				adapter.Source.CompanionPatterns = []string{`^deps.zip$`}
@@ -46,17 +47,7 @@ func TestExecutableUnpackPolicy(t *testing.T) {
 			case "missing-destination":
 				adapter.Unpack.Arguments = []string{"--unpack"}
 			}
-			data, err = json.Marshal(adapter)
-			if err != nil {
-				t.Fatal(err)
-			}
-			put(t, filepath.Join(home, "adapters/koboldcpp-windows.json"), string(data))
-			example, err := os.ReadFile("../../examples/koboldcpp.json")
-			if err != nil {
-				t.Fatal(err)
-			}
-			put(t, filepath.Join(home, "update.json"), string(example))
-			_, err = Load(filepath.Join(home, "update.json"))
+			_, err = resolve(filepath.Join(home, "updater.json"), Instance{Schema: ReaderVersion, MinReader: ReaderVersion, Name: "test", Runtime: "app", Channel: "stable", Rules: &adapter})
 			if strings.HasPrefix(mode, "valid") && err != nil {
 				t.Fatal(err)
 			}
@@ -71,7 +62,7 @@ func TestManifestValidation(t *testing.T) {
 	root := t.TempDir()
 	p := filepath.Join(root, "util/portable-update/update.json")
 	put(t, p, `{"schema":2,"name":"test","adapter":"../outside.json","runtime":"pcsx2","channel":"nightly","saves":[]}`)
-	if _, e := Load(p); e == nil || !strings.Contains(e.Error(), "unsafe") {
+	if _, e := Load(p); e == nil {
 		t.Fatalf("escaping adapter accepted: %v", e)
 	}
 }

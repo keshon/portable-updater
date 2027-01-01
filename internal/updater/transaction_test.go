@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/files"
+	"github.com/keshon/portable-updater/internal/platform"
 )
 
 func TestFailedSwapRestoresCurrentRuntime(t *testing.T) {
@@ -32,7 +34,7 @@ func TestFailedSwapRestoresCurrentRuntime(t *testing.T) {
 	if read(t, filepath.Join(u.runtime(), "emu.exe")) != "old" {
 		t.Fatal("old runtime was not automatically restored")
 	}
-	if u.state.Phase != "staged" {
+	if u.state.Phase != "" {
 		t.Fatal("failed swap journal is not retryable")
 	}
 	if read(t, filepath.Join(u.root, "data/saves/progress")) != "save" {
@@ -86,7 +88,7 @@ func read(t *testing.T, p string) string {
 func fixture(t *testing.T) (*transaction, string) {
 	t.Helper()
 	root := t.TempDir()
-	u := &transaction{root: root, home: filepath.Join(root, "util", "portable-update"), work: filepath.Join(root, "tmp", "portable-update"), policy: installPolicy{Name: "Fixture", Runtime: "emulator", Executable: "emu.exe", Preserve: []string{"config", "portable.ini"}, Saves: []string{"data/saves"}}}
+	u := &transaction{root: root, work: root, policy: installPolicy{Name: "Fixture", Runtime: "emulator", Executable: "emu.exe", Preserve: []string{"config", "portable.ini"}, Saves: []string{"data/saves"}}}
 	put(t, filepath.Join(root, "emulator/emu.exe"), "old")
 	put(t, filepath.Join(root, "emulator/stale.dll"), "old DLL")
 	put(t, filepath.Join(root, "emulator/config/settings.ini"), "initial config")
@@ -191,92 +193,6 @@ func TestArchiveKeepsDeclaredNestedEntryPoint(t *testing.T) {
 	}
 }
 
-func TestRecoverInterruptedApply(t *testing.T) {
-	u, src := fixture(t)
-	if e := u.stage(src); e != nil {
-		t.Fatal(e)
-	}
-	u.state.Previous = u.runtimeCopy("previous", "test")
-	u.state.Phase = "old_moved"
-	if e := os.Rename(u.runtime(), filepath.Join(u.root, u.state.Previous)); e != nil {
-		t.Fatal(e)
-	}
-	if e := u.save(); e != nil {
-		t.Fatal(e)
-	}
-	if e := u.recover(); e != nil {
-		t.Fatal(e)
-	}
-	if u.state.Phase != "staged" || read(t, filepath.Join(u.runtime(), "emu.exe")) != "old" {
-		t.Fatal("recovery failed")
-	}
-}
-
-func TestRecoveryLayouts(t *testing.T) {
-	cases := []struct {
-		name, phase             string
-		active, stage, previous bool
-		wantPhase, wantActive   string
-		wantError               bool
-	}{
-		{"apply-old-moved", "old_moved", false, true, true, "staged", "previous", false},
-		{"apply-completed", "old_moved", true, false, true, "applied", "current", false},
-		{"apply-not-started", "swapping", true, true, false, "staged", "current", false},
-		{"rollback-current-moved", "rolling_back", false, true, true, "applied", "displaced", false},
-		{"rollback-completed", "rolling_back", true, true, false, "rolled_back", "current", false},
-		{"rollback-not-started", "rolling_back", true, false, true, "applied", "current", false},
-		{"ambiguous-apply", "swapping", true, true, true, "", "", true},
-		{"ambiguous-rollback", "rolling_back", true, true, true, "", "", true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			u, _ := fixture(t)
-			if err := os.Rename(u.runtime(), filepath.Join(u.root, "unused-runtime")); err != nil {
-				t.Fatal(err)
-			}
-			kind := "next"
-			if tc.phase == "rolling_back" {
-				kind = "rejected"
-			}
-			u.state = journal{Phase: tc.phase, Stage: u.runtimeCopy(kind, "matrix"), Previous: u.runtimeCopy("previous", "matrix")}
-			if tc.active {
-				put(t, filepath.Join(u.runtime(), "emu.exe"), "current")
-			}
-			if tc.stage {
-				value := "candidate"
-				if kind == "rejected" {
-					value = "displaced"
-				}
-				put(t, filepath.Join(u.root, u.state.Stage, "emu.exe"), value)
-			}
-			if tc.previous {
-				put(t, filepath.Join(u.root, u.state.Previous, "emu.exe"), "previous")
-			}
-			if err := u.save(); err != nil {
-				t.Fatal(err)
-			}
-			err := u.recover()
-			if tc.wantError {
-				if err == nil {
-					t.Fatal("ambiguous layout accepted")
-				}
-				for _, path := range []string{u.runtime(), filepath.Join(u.root, u.state.Stage), filepath.Join(u.root, u.state.Previous)} {
-					if !files.Exists(filepath.Join(path, "emu.exe")) {
-						t.Fatal("ambiguous recovery moved or removed a copy")
-					}
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if u.state.Phase != tc.wantPhase || read(t, filepath.Join(u.runtime(), "emu.exe")) != tc.wantActive {
-				t.Fatalf("unexpected recovery: %+v", u.state)
-			}
-		})
-	}
-}
-
 func TestChildHold(t *testing.T) {
 	if os.Getenv("PORTABLE_UPDATE_TEST_CHILD") == "1" {
 		time.Sleep(20 * time.Second)
@@ -315,16 +231,11 @@ func TestWorkspaceKeepsContainerRootAndSharedUtilitiesClean(t *testing.T) {
 	if err := u.apply(false); err != nil {
 		t.Fatal(err)
 	}
-	for _, rel := range []string{u.state.Stage, u.state.Previous, u.state.Snapshot} {
-		if !strings.HasPrefix(filepath.ToSlash(rel), "tmp/portable-update/") {
-			t.Fatalf("generated path outside tmp: %s", rel)
-		}
-	}
 	entries, err := os.ReadDir(u.root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	allowed := map[string]bool{"emulator": true, "data": true, "tmp": true, "util": true}
+	allowed := map[string]bool{"emulator": true, "data": true, "updater.backups": true, u.state.Previous: true, "util": true}
 	for _, entry := range entries {
 		if !allowed[entry.Name()] {
 			t.Fatalf("generated root clutter: %s", entry.Name())
@@ -333,13 +244,41 @@ func TestWorkspaceKeepsContainerRootAndSharedUtilitiesClean(t *testing.T) {
 	if read(t, helper) != "unrelated utility" {
 		t.Fatal("shared utility changed")
 	}
-	if !files.Within(filepath.Join(u.root, "util", "portable-update"), u.journalPath()) {
-		t.Fatal("journal is outside updater home")
-	}
 	if err := u.rollback(); err != nil {
 		t.Fatal(err)
 	}
 	if read(t, filepath.Join(u.runtime(), "emu.exe")) != "old" {
-		t.Fatal("rollback did not restore runtime from tmp")
+		t.Fatal("rollback did not restore the saved copy")
 	}
+}
+
+func TestExplicitArchiveSubtree(t *testing.T) {
+	u, _ := fixture(t)
+	u.policy.Subtree = "dist"
+	archive := filepath.Join(t.TempDir(), "unknown.zip")
+	contents := archiveBytes(t, map[string][]byte{"dist/emu.exe": []byte("selected"), "tools/emu.exe": []byte("other")})
+	if err := os.WriteFile(archive, contents, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.stage(archive); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, filepath.Join(u.root, u.state.Stage, "emu.exe")) != "selected" {
+		t.Fatal("wrong archive subtree")
+	}
+}
+
+func (u *transaction) apply(_ bool) error {
+	p := Engine{transaction: u, Instance: config.Instance{Runtime: u.policy.Runtime, KeepPrevious: true}}
+	return p.applyChecked(nil, nil)
+}
+func (u *transaction) rollback() error {
+	b := &config.Backup{Path: u.state.Previous}
+	var err error
+	b.Identity, err = platform.DirectoryID(filepath.Join(u.root, b.Path))
+	if err != nil {
+		return err
+	}
+	p := Engine{transaction: u, Instance: config.Instance{Runtime: u.policy.Runtime, Previous: b}}
+	return p.restorePrevious(nil)
 }

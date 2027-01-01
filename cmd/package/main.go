@@ -8,7 +8,6 @@ import (
 	"debug/buildinfo"
 	"flag"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,7 +21,7 @@ import (
 
 func main() {
 	version := flag.String("version", "", "release version, such as v0.1.0")
-	binary := flag.String("binary", "portable-update.exe", "built Windows x64 executable")
+	binary := flag.String("binary", "updater.exe", "built Windows x64 executable")
 	out := flag.String("out", "dist", "output directory")
 	flag.Parse()
 	if err := validateReleaseBinary(*version, *binary); err != nil {
@@ -87,15 +86,8 @@ func pack(version, binary, out string) (err error) {
 		}
 	}()
 	w := zip.NewWriter(f)
-	contents := map[string][]byte{"portable-update.exe": data, "START-HERE.txt": []byte("Portable Updater " + version + "\r\n\r\nExtract this ZIP into a temporary folder, then double-click portable-update.exe.\r\nThe setup wizard connects the updater to an existing portable application.\r\nReview the runtime and data paths before confirming. No application update runs during setup.\r\n\r\nAfter setup, use updater-update.cmd and updater-rollback.cmd in the application folder.\r\nDocumentation: https://github.com/keshon/portable-updater#readme\r\n")}
+	contents := map[string][]byte{"updater.exe": data, "START-HERE.txt": []byte("Portable Updater " + version + "\r\n\r\nCopy updater.exe to the folder containing your application subfolder. Double-click to review settings.\r\nRun updater.exe --settings to edit them later.\r\nDocumentation: https://github.com/keshon/portable-updater#readme\r\n")}
 	assetNames := []string{"LICENSE", "THIRD-PARTY-LICENSES.txt"}
-	for _, pattern := range []string{"adapters/*.json", "schemas/*.json"} {
-		names, e := fs.Glob(bundle.Files, pattern)
-		if e != nil {
-			return e
-		}
-		assetNames = append(assetNames, names...)
-	}
 	for _, name := range assetNames {
 		b, e := bundle.Files.ReadFile(name)
 		if e != nil {

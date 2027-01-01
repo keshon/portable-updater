@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-
 	"path/filepath"
 	"strings"
 	"time"
@@ -29,7 +28,7 @@ func runExecutableUnpack(ctx context.Context, source, destination, temporary str
 	return platform.RunCommand(ctx, command)
 }
 
-func (p *Engine) preparePackage(ctx context.Context, source string, expected Version) (string, error) {
+func (p *Engine) preparePackage(ctx context.Context, source, work string, expected Version) (string, error) {
 	if p.Adapter.Package == "" || p.Adapter.Package == "archive" {
 		return source, nil
 	}
@@ -49,10 +48,10 @@ func (p *Engine) preparePackage(ctx context.Context, source string, expected Ver
 	if machine != pe.IMAGE_FILE_MACHINE_AMD64 {
 		return "", errors.New("unpack source is not Windows x64")
 	}
-	if err := os.MkdirAll(p.work, 0755); err != nil {
+	if err := os.MkdirAll(work, 0755); err != nil {
 		return "", err
 	}
-	workspace, err := os.MkdirTemp(p.work, "executable-unpack-")
+	workspace, err := os.MkdirTemp(work, "executable-unpack-")
 	if err != nil {
 		return "", err
 	}

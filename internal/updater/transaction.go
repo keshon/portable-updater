@@ -4,10 +4,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"golang.org/x/sys/windows"
 )
 
 type installPolicy struct {
 	Name            string
+	Subtree         string
 	Runtime         string
 	Executable      string
 	Preserve        []string
@@ -16,19 +19,31 @@ type installPolicy struct {
 	RequiredPackage []string
 }
 
+type journal struct{ Phase, Stage, Previous, Snapshot string }
+
 type transaction struct {
-	root, home, work string
-	policy           installPolicy
-	state            journal
-	logWriter        io.Writer
-	renamePath       func(string, string) error
+	root, work string
+	policy     installPolicy
+	state      journal
+	preview    bool
+	logWriter  io.Writer
+
+	renamePath func(string, string) error
 }
 
 func (u *transaction) rename(from, to string) error {
 	if u.renamePath != nil {
 		return u.renamePath(from, to)
 	}
-	return os.Rename(from, to)
+	src, err := windows.UTF16PtrFromString(from)
+	if err != nil {
+		return err
+	}
+	dst, err := windows.UTF16PtrFromString(to)
+	if err != nil {
+		return err
+	}
+	return windows.MoveFileEx(src, dst, windows.MOVEFILE_WRITE_THROUGH)
 }
 
 func (u *transaction) runtime() string {
@@ -42,7 +57,5 @@ func (u *transaction) output() io.Writer {
 	return os.Stdout
 }
 
-// Retained candidates and previous runtimes belong to the container's temporary workspace.
-func (u *transaction) runtimeCopy(kind, id string) string {
-	return filepath.ToSlash(filepath.Join("tmp", "portable-update", filepath.Base(filepath.FromSlash(u.policy.Runtime))+"."+kind+"-"+id))
-}
+// Sibling paths let Windows rename the trees without copying their contents.
+func (u *transaction) runtimeCopy(kind, id string) string { return "updater." + kind + "-" + id }

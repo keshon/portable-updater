@@ -7,7 +7,7 @@ if /i "%~1"=="check" goto :check
 if /i "%~1"=="fmt" goto :fmt
 if not "%~1"=="" if /i not "%~1"=="build" goto :usage
 :build
-go build -trimpath -ldflags="-s -w" -o portable-update.exe .\cmd\portable-updater
+go build -trimpath -ldflags="-s -w" -o updater.exe .\cmd\portable-updater
 goto :done
 :test
 go test ./...

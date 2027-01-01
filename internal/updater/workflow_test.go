@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/files"
+	"github.com/keshon/portable-updater/internal/platform"
 	"github.com/keshon/portable-updater/internal/release"
 )
 
@@ -83,20 +83,16 @@ func TestFailedUpdateRetainsEarlierRollback(t *testing.T) {
 					return originalRename(from, to)
 				}
 			}
-			project := Engine{transaction: u, provider: provider, executableVersion: version, Adapter: adapter, Instance: config.Instance{Channel: "stable"}}
-			if err := project.Update(context.Background(), io.Discard); err == nil {
-				t.Fatal("failure was ignored")
-			}
-			if u.state != prior {
-				t.Fatalf("prior rollback journal consumed: %+v", u.state)
-			}
-			b, err := os.ReadFile(u.journalPath())
+			id, err := platform.DirectoryID(filepath.Join(u.root, prior.Previous))
 			if err != nil {
 				t.Fatal(err)
 			}
-			var disk journal
-			if err = json.Unmarshal(b, &disk); err != nil || disk != prior {
-				t.Fatal("prior journal not retained on disk")
+			project := Engine{transaction: u, provider: provider, executableVersion: version, Adapter: adapter, Instance: config.Instance{Channel: "stable", Runtime: u.policy.Runtime, Previous: &config.Backup{Path: prior.Previous, Identity: id}}}
+			if err := project.Update(context.Background(), io.Discard); err == nil {
+				t.Fatal("failure was ignored")
+			}
+			if u.state.Previous != prior.Previous || u.state.Phase != prior.Phase {
+				t.Fatalf("prior rollback journal consumed: %+v", u.state)
 			}
 			if err := u.rollback(); err != nil {
 				t.Fatal(err)
@@ -172,27 +168,26 @@ func TestCandidateWrongVersionRefused(t *testing.T) {
 	}
 }
 
-func TestAdapterAndInstanceFilesLoad(t *testing.T) {
-	root := t.TempDir()
-	data, e := os.ReadFile("../../adapters/pcsx2-windows.json")
-	if e != nil {
-		t.Fatal(e)
+func TestInlineRules(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "updater.json")
+	data, err := os.ReadFile("../../examples/pcsx2.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	put(t, filepath.Join(root, "util/portable-update/adapters/pcsx2-windows.json"), string(data))
-	put(t, filepath.Join(root, "util/portable-update/update.json"), `{"schema":2,"name":"test","adapter":"adapters/pcsx2-windows.json","runtime":"pcsx2","channel":"nightly","saves":["data/memcards"]}`)
-	c, e := config.Load(filepath.Join(root, "util/portable-update/update.json"))
-	if e != nil {
-		t.Fatal(e)
+	put(t, path, string(data))
+	c, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	p, e := New(c)
-	if e != nil {
-		t.Fatal(e)
+	p, unlock, err := Open(c)
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer unlock()
 	if p.policy.Executable != "pcsx2-qt.exe" || len(p.policy.Preserve) != 4 {
-		t.Fatal("adapter was not resolved")
+		t.Fatal("rules lost")
 	}
-	put(t, p.journalPath(), `{"phase":"applied","previous":"game","stage":"pcsx2.next-test"}`)
-	if _, e := New(c); e == nil || !strings.Contains(e.Error(), "previous runtime") {
-		t.Fatalf("foreign rollback folder accepted: %v", e)
+	if _, err = p.checked(config.Backup{Path: "game"}, "previous"); err == nil {
+		t.Fatal("foreign folder accepted")
 	}
 }

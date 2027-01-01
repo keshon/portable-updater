@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="560" viewBox="0 0 1080 560" font-family="Consolas, monospace" font-size="16">
+<title>Portable Updater — download</title>
+<rect width="1080" height="560" fill="#1d2731"/>
+<rect x="0" y="0" width="1080" height="20" fill="#11161c"/>
+<rect x="0" y="20" width="850" height="20" fill="#11161c"/>
+<rect x="850" y="20" width="230" height="20" fill="#11161c"/>
+<rect x="0" y="40" width="1080" height="20" fill="#11161c"/>
+<rect x="10" y="160" width="570" height="20" fill="#334a5b"/>
+<rect x="0" y="500" width="1080" height="20" fill="#11161c"/>
+<rect x="0" y="520" width="20" height="20" fill="#11161c"/>
+<rect x="20" y="520" width="10" height="20" fill="#11161c"/>
+<rect x="30" y="520" width="90" height="20" fill="#11161c"/>
+<rect x="120" y="520" width="40" height="20" fill="#11161c"/>
+<rect x="160" y="520" width="30" height="20" fill="#11161c"/>
+<rect x="190" y="520" width="270" height="20" fill="#11161c"/>
+<rect x="460" y="520" width="620" height="20" fill="#11161c"/>
+<rect x="0" y="540" width="1080" height="20" fill="#11161c"/>
+<text x="20" y="35" fill="#f1f4f8" font-weight="bold" textLength="60" lengthAdjust="spacingAndGlyphs">Update</text>
+<text x="100" y="35" fill="#f1f4f8" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="130" y="35" fill="#f1f4f8" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">llama.cpp</text>
+<text x="850" y="35" fill="#8e9ca9" textLength="160" lengthAdjust="spacingAndGlyphs">Portable Updater</text>
+<text x="1030" y="35" fill="#8e9ca9" textLength="30" lengthAdjust="spacingAndGlyphs">dev</text>
+<rect x="594" y="60" width="2" height="20" fill="#334a5b"/>
+<text x="20" y="95" fill="#79c8d0" font-weight="bold" textLength="110" lengthAdjust="spacingAndGlyphs">Step 2 of 5</text>
+<text x="520" y="95" fill="#8e9ca9" textLength="50" lengthAdjust="spacingAndGlyphs">03:30</text>
+<rect x="594" y="80" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="95" fill="#79c8d0" font-weight="bold" textLength="120" lengthAdjust="spacingAndGlyphs">Installation</text>
+<rect x="594" y="100" width="2" height="20" fill="#334a5b"/>
+<text x="20" y="135" fill="#a2c29b" textLength="140" lengthAdjust="spacingAndGlyphs">✓ Find release</text>
+<rect x="594" y="120" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="135" fill="#8e9ca9" textLength="60" lengthAdjust="spacingAndGlyphs">Folder</text>
+<text x="780" y="135" fill="#d5dee7" textLength="50" lengthAdjust="spacingAndGlyphs">llama</text>
+<rect x="594" y="140" width="2" height="20" fill="#334a5b"/>
+<text x="20" y="175" fill="#f1f4f8" font-weight="bold" textLength="160" lengthAdjust="spacingAndGlyphs">❯ Download files</text>
+<rect x="594" y="160" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="175" fill="#8e9ca9" textLength="100" lengthAdjust="spacingAndGlyphs">Executable</text>
+<text x="780" y="175" fill="#d5dee7" textLength="160" lengthAdjust="spacingAndGlyphs">llama-server.exe</text>
+<rect x="594" y="180" width="2" height="20" fill="#334a5b"/>
+<text x="40" y="215" fill="#8e9ca9" textLength="130" lengthAdjust="spacingAndGlyphs">Prepare build</text>
+<rect x="594" y="200" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="215" fill="#8e9ca9" textLength="70" lengthAdjust="spacingAndGlyphs">Channel</text>
+<text x="780" y="215" fill="#d5dee7" textLength="70" lengthAdjust="spacingAndGlyphs">nightly</text>
+<rect x="594" y="220" width="2" height="20" fill="#334a5b"/>
+<text x="40" y="255" fill="#8e9ca9" textLength="130" lengthAdjust="spacingAndGlyphs">Compare files</text>
+<rect x="594" y="240" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="255" fill="#8e9ca9" textLength="60" lengthAdjust="spacingAndGlyphs">Source</text>
+<text x="780" y="255" fill="#d5dee7" textLength="180" lengthAdjust="spacingAndGlyphs">ggml-org/llama.cpp</text>
+<rect x="594" y="260" width="2" height="20" fill="#334a5b"/>
+<text x="40" y="295" fill="#8e9ca9" textLength="140" lengthAdjust="spacingAndGlyphs">Install update</text>
+<rect x="594" y="280" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="295" fill="#8e9ca9" textLength="70" lengthAdjust="spacingAndGlyphs">Release</text>
+<text x="780" y="295" fill="#d5dee7" textLength="60" lengthAdjust="spacingAndGlyphs">b13880</text>
+<rect x="594" y="300" width="2" height="20" fill="#334a5b"/>
+<text x="20" y="335" fill="#79c8d0" font-weight="bold" textLength="110" lengthAdjust="spacingAndGlyphs">File 2 of 2</text>
+<text x="410" y="335" fill="#8e9ca9" textLength="160" lengthAdjust="spacingAndGlyphs">85.2 / 406.6 MiB</text>
+<rect x="594" y="320" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="335" fill="#79c8d0" font-weight="bold" textLength="130" lengthAdjust="spacingAndGlyphs">Release files</text>
+<text x="910" y="335" fill="#8e9ca9" textLength="150" lengthAdjust="spacingAndGlyphs">627.2 MiB total</text>
+<rect x="594" y="340" width="2" height="20" fill="#334a5b"/>
+<text x="20" y="375" fill="#d5dee7" textLength="380" lengthAdjust="spacingAndGlyphs">cudart-llama-bin-win-cuda-13.5-x64.zip</text>
+<rect x="594" y="360" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="375" fill="#a2c29b" textLength="400" lengthAdjust="spacingAndGlyphs">✓ llama-b13880-bin-win-cuda-13.5-x64.zip</text>
+<rect x="594" y="380" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="395" fill="#f1f4f8" font-weight="bold" textLength="400" lengthAdjust="spacingAndGlyphs">❯ cudart-llama-bin-win-cuda-13.5-x64.zip</text>
+<rect x="20" y="409" width="100" height="3" fill="#79c8d0"/>
+<rect x="120" y="409" width="390" height="3" fill="#334a5b"/>
+<text x="540" y="415" fill="#f1f4f8" font-weight="bold" textLength="30" lengthAdjust="spacingAndGlyphs">21%</text>
+<rect x="594" y="400" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="420" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="440" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="460" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="480" width="2" height="20" fill="#334a5b"/>
+<text x="20" y="535" fill="#79c8d0" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">S</text>
+<text x="40" y="535" fill="#d5dee7" textLength="80" lengthAdjust="spacingAndGlyphs">Settings</text>
+<text x="160" y="535" fill="#79c8d0" font-weight="bold" textLength="30" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="200" y="535" fill="#d5dee7" textLength="260" lengthAdjust="spacingAndGlyphs">Cancel before installation</text>
+</svg>

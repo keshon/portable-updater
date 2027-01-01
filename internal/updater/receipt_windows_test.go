@@ -46,7 +46,7 @@ func TestReceiptRepairsRuntimeAndKeepsSettings(t *testing.T) {
 		},
 	}
 	for _, kind := range []string{"artifact-sha256", "windows-file-version"} {
-		for _, damage := range []string{"missing-dll", "modified-dll", "optional-dll", "missing-executable", "legacy-receipt"} {
+		for _, damage := range []string{"missing-dll", "modified-dll", "optional-dll", "missing-executable", "missing-evidence"} {
 			t.Run(kind+"/"+damage, func(t *testing.T) {
 				u, _ := fixture(t)
 				u.logWriter = io.Discard
@@ -55,7 +55,7 @@ func TestReceiptRepairsRuntimeAndKeepsSettings(t *testing.T) {
 				u.policy.RequiredPackage = adapter.RequiredPackage
 				project := Engine{
 					transaction: u, Adapter: adapter,
-					Instance:          config.Instance{Channel: "stable"},
+					Instance:          config.Instance{Channel: "stable", Runtime: u.policy.Runtime, KeepPrevious: true},
 					provider:          &fixedProvider{selection: selected},
 					executableVersion: func(string) (string, error) { return "1.0.0", nil },
 				}
@@ -78,7 +78,7 @@ func TestReceiptRepairsRuntimeAndKeepsSettings(t *testing.T) {
 					put(t, filepath.Join(u.runtime(), "optional.dll"), "damaged")
 				case "missing-executable":
 					err = os.Remove(filepath.Join(u.runtime(), "emu.exe"))
-				case "legacy-receipt":
+				case "missing-evidence":
 					hash, hashErr := files.Digest(filepath.Join(u.runtime(), "emu.exe"))
 					if hashErr != nil {
 						t.Fatal(hashErr)
@@ -98,8 +98,8 @@ func TestReceiptRepairsRuntimeAndKeepsSettings(t *testing.T) {
 				if read(t, filepath.Join(u.runtime(), "config/settings.ini")) != "operator settings" {
 					t.Fatal("repair replaced preserved settings")
 				}
-				if damage == "legacy-receipt" && u.state != before {
-					t.Fatal("legacy receipt migration consumed existing rollback")
+				if damage == "missing-evidence" && u.state != before {
+					t.Fatal("rebuilding missing evidence consumed existing rollback")
 				}
 				after := u.state
 				err = project.Update(context.Background(), io.Discard)

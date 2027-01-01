@@ -101,15 +101,17 @@ func TestForgejoOfficialAssetWithoutPublishedDigest(t *testing.T) {
 
 func adapterSource(t *testing.T, name string) Source {
 	t.Helper()
-	data, err := os.ReadFile("../../adapters/" + name + "-windows.json")
+	data, err := os.ReadFile("../../examples/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var adapter struct {
-		Source Source `json:"source"`
+		Rules struct {
+			Source Source `json:"source"`
+		} `json:"rules"`
 	}
 	if err = json.Unmarshal(data, &adapter); err != nil {
 		t.Fatal(err)
 	}
-	return adapter.Source
+	return adapter.Rules.Source
 }

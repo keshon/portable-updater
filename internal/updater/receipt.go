@@ -1,40 +1,35 @@
 package updater
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/files"
 	"github.com/keshon/portable-updater/internal/release"
 )
 
-type Receipt struct {
-	Adapter         string            `json:"adapter"`
-	Tag             string            `json:"tag"`
-	Asset           release.Asset     `json:"asset"`
-	Companions      []release.Asset   `json:"companions,omitempty"`
-	ExecutableHash  string            `json:"executable_hash"`
-	Files           map[string]string `json:"files,omitempty"`
-	InstalledAt     string            `json:"installed_at"`
-	PreviousRuntime string            `json:"previous_runtime"`
-}
+type Receipt = config.Receipt
 
 func (p *Engine) writeReceipt(selected release.Selection, hash string, packageFiles map[string]string) error {
-	receipt := Receipt{
-		Adapter:         p.Adapter.ID,
-		Tag:             selected.Tag,
-		Asset:           selected.Asset,
-		Companions:      selected.Companions,
-		ExecutableHash:  hash,
-		Files:           packageFiles,
-		InstalledAt:     files.Stamp(),
-		PreviousRuntime: p.state.Previous,
+	next := p.Instance
+	next.Installed = p.receipt(selected, hash, packageFiles)
+	return p.persist(next)
+}
+
+func (p *Engine) receipt(selected release.Selection, hash string, packageFiles map[string]string) *Receipt {
+	return &Receipt{
+		Adapter:        p.Adapter.ID,
+		Tag:            selected.Tag,
+		Asset:          selected.Asset,
+		Companions:     selected.Companions,
+		ExecutableHash: hash,
+		Files:          packageFiles,
+		InstalledAt:    files.Stamp(),
 	}
-	return jsonFile(filepath.Join(p.home, "state/installed.json"), receipt)
 }
 
 func sameRelease(a, b release.Asset) bool {
@@ -56,26 +51,14 @@ func (p *Engine) requiredInstalled() error {
 }
 
 func (p *Engine) receiptMatches(selected release.Selection, executableHash string) (bool, error) {
-	// Rollback can restore different DLLs behind an identical launcher.
-	if p.state.Phase == "rolled_back" {
-		return false, nil
-	}
-	body, err := os.ReadFile(filepath.Join(p.home, "state/installed.json"))
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	var receipt Receipt
-	err = json.Unmarshal(body, &receipt)
-	if err != nil || receipt.Adapter != p.Adapter.ID || receipt.Tag != selected.Tag {
+	receipt := p.Instance.Installed
+	if receipt == nil || receipt.Adapter != p.Adapter.ID || receipt.Tag != selected.Tag {
 		return false, nil
 	}
 	if !sameRelease(receipt.Asset, selected.Asset) || !sameCompanions(receipt.Companions, selected.Companions) || receipt.ExecutableHash != executableHash {
 		return false, nil
 	}
-	// Older receipts have no manifest; verify their package once to establish it.
+	// A matching launcher alone cannot establish that the package is complete.
 	if len(receipt.Files) == 0 || receipt.Files[filepath.ToSlash(p.policy.Executable)] != executableHash {
 		return false, nil
 	}

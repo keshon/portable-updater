@@ -13,10 +13,10 @@ import (
 )
 
 func (u *transaction) stage(source string) error {
-	return u.stageCandidate(source, true)
+	return u.stageCandidate(source, nil)
 }
 
-func (u *transaction) stageCandidate(source string, persist bool) error {
+func (u *transaction) stageCandidate(source string, scratch *operationScratch) error {
 	if u.state.Phase == "staged" || u.state.Phase == "swapping" || u.state.Phase == "old_moved" || u.state.Phase == "rolling_back" {
 		return errors.New("pending transaction; apply or recover it first")
 	}
@@ -58,31 +58,27 @@ func (u *transaction) stageCandidate(source string, persist bool) error {
 	if e = os.MkdirAll(u.work, 0755); e != nil {
 		return e
 	}
-	if e = os.Mkdir(dest, 0755); e != nil {
-		return e
+	work := u.work
+	if scratch != nil {
+		work = scratch.path
 	}
-	// Failed extraction is retained, never mistaken for an approved stage.
-	unpack := filepath.Join(u.work, "unpacked-"+id)
+	unpack := filepath.Join(work, "unpacked-"+id)
 	info, e := os.Stat(src)
 	if e != nil {
 		return e
 	}
-	if info.IsDir() {
-		if e = files.ValidateTree(src); e != nil {
-			return e
-		}
-		if e = files.CopyTree(src, dest); e != nil {
-			return e
-		}
-	} else {
-		if e = os.MkdirAll(u.work, 0755); e != nil {
-			return e
-		}
+	if !info.IsDir() {
 		if e = os.Mkdir(unpack, 0755); e != nil {
 			return e
 		}
 		if e = files.Extract(src, unpack); e != nil {
 			return e
+		}
+		if u.policy.Subtree != "" {
+			unpack, e = files.Join(unpack, u.policy.Subtree)
+			if e != nil {
+				return e
+			}
 		}
 		var matches []string
 		e = filepath.WalkDir(unpack, func(p string, d fs.DirEntry, e error) error {
@@ -94,7 +90,7 @@ func (u *transaction) stageCandidate(source string, persist bool) error {
 				for range strings.Split(filepath.ToSlash(u.policy.Executable), "/") {
 					root = filepath.Dir(root)
 				}
-				if files.Within(unpack, root) && strings.EqualFold(filepath.Join(root, filepath.FromSlash(u.policy.Executable)), p) {
+				if (u.policy.Subtree == "" || strings.EqualFold(unpack, root)) && files.Within(unpack, root) && strings.EqualFold(filepath.Join(root, filepath.FromSlash(u.policy.Executable)), p) {
 					matches = append(matches, root)
 				}
 			}
@@ -106,7 +102,20 @@ func (u *transaction) stageCandidate(source string, persist bool) error {
 		if len(matches) != 1 {
 			return fmt.Errorf("package must contain one %s (found %d)", u.policy.Executable, len(matches))
 		}
-		if e = files.CopyTree(matches[0], dest); e != nil {
+		src = matches[0]
+	}
+	if scratch != nil {
+		if e = scratch.promote(src, dest); e != nil {
+			return e
+		}
+	} else {
+		if e = files.ValidateTree(src); e != nil {
+			return e
+		}
+		if e = os.Mkdir(dest, 0755); e != nil {
+			return e
+		}
+		if e = files.CopyTree(src, dest); e != nil {
 			return e
 		}
 	}
@@ -117,18 +126,6 @@ func (u *transaction) stageCandidate(source string, persist bool) error {
 	if !files.Exists(exe) {
 		return errors.New("candidate entry point missing; select the extracted runtime directory")
 	}
-	if u.state.Phase != "" {
-		if e = jsonFile(filepath.Join(u.work, "history", id+".json"), u.state); e != nil {
-			return e
-		}
-	}
-	u.state = journal{Phase: "staged", Stage: rel, Source: src, Created: id}
-	if persist {
-		if e = u.save(); e != nil {
-			return e
-		}
-	}
-	fmt.Fprintln(u.output(), "Staged clean package:", dest)
-	fmt.Fprintln(u.output(), "Settings will be copied from the installed runtime immediately before apply. Do not launch this clean stage.")
+	u.state = journal{Phase: "staged", Stage: rel}
 	return nil
 }

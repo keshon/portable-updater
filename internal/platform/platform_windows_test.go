@@ -81,8 +81,8 @@ func TestWindowsFileVersion(t *testing.T) {
 		t.Fatal("Go test binary without version info unexpectedly accepted")
 	}
 }
-func TestLockReleasedWithoutRemovingFile(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "updater.lock")
+func TestLockReleasedWithoutSidecar(t *testing.T) {
+	p := t.TempDir()
 	unlock, e := LockUpdater(p)
 	if e != nil {
 		t.Fatal(e)
@@ -96,7 +96,7 @@ func TestLockReleasedWithoutRemovingFile(t *testing.T) {
 		t.Fatal(e)
 	}
 	again()
-	if !files.Exists(p) {
-		t.Fatal("test should leave the harmless lock filename")
+	if files.Exists(filepath.Join(p, "updater.lock")) {
+		t.Fatal("persistent lock")
 	}
 }

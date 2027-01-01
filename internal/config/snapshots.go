@@ -20,7 +20,7 @@ func ValidateSnapshotPaths(root string, paths []string) error {
 		if err != nil {
 			return err
 		}
-		for _, reserved := range []string{"util/portable-update", "tmp/portable-update"} {
+		for _, reserved := range []string{"util/portable-update", "tmp/portable-update", ".updater", "updater.backups", "updater.json", "updater.exe"} {
 			boundary, e := files.Join(root, reserved)
 			if e != nil {
 				return e

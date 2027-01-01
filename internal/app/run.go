@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -10,11 +11,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/keshon/portable-updater/internal/config"
-	"github.com/keshon/portable-updater/internal/console"
-	"github.com/keshon/portable-updater/internal/platform"
 	"github.com/keshon/portable-updater/internal/selfupdate"
-	"github.com/keshon/portable-updater/internal/setup"
+	"github.com/keshon/portable-updater/internal/tui"
 	"github.com/keshon/portable-updater/internal/updater"
 )
 
@@ -32,13 +32,31 @@ func Run(args []string, stdout, stderr io.Writer) error {
 }
 
 func run(args []string, stdout, stderr io.Writer, executable string, input io.Reader) error {
-	flags := flag.NewFlagSet("portable-update", flag.ContinueOnError)
+	flags := flag.NewFlagSet("updater", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	manifest := flags.String("manifest", filepath.Join(filepath.Dir(executable), "update.json"), "container configuration")
+	dir := filepath.Dir(executable)
+	defaultPath := filepath.Join(dir, "updater.json")
+	menu := flags.Bool("menu", false, "open the local menu")
+	settings := flags.Bool("settings", false, "edit installation settings")
+	plain := flags.Bool("non-interactive", false, "disable terminal interaction")
+	update := flags.Bool("update", false, "update without opening the menu")
+	manifest := flags.String("manifest", defaultPath, "path to updater.json")
 	rollback := flags.Bool("rollback", false, "restore previous runtime")
 	setupRequested := flags.Bool("setup", false, "configure an existing portable application")
 	versionRequested := flags.Bool("version", false, "print updater version")
 	selfRequested := flags.Bool("self-update", false, "update this installed copy of Portable Updater")
+	estimate := flags.Bool("estimate", false, "show release metadata without downloading")
+	preview := flags.Bool("preview", false, "download and compare without installing")
+	approve := flags.String("approve", "", "apply only the reviewed plan token")
+	unpack := flags.Bool("allow-unpack", false, "allow verified executable unpacking")
+	capabilities := flags.Bool("capabilities", false, "print updater capabilities")
+	var setupRepo repositorySetup
+	flags.StringVar(&setupRepo.url, "github", "", "list release files or create updater.json")
+	flags.StringVar(&setupRepo.channel, "channel", "stable", "stable, latest or nightly")
+	flags.StringVar(&setupRepo.runtime, "runtime", "", "relative destination")
+	flags.StringVar(&setupRepo.entry, "entry", "", "relative application executable")
+	flags.StringVar(&setupRepo.subtree, "subtree", "", "archive root")
+	flags.Func("asset", "archive name or rule (repeatable)", func(name string) error { setupRepo.assets = append(setupRepo.assets, name); return nil })
 	if e := flags.Parse(args); e != nil {
 		return e
 	}
@@ -56,6 +74,40 @@ func run(args []string, stdout, stderr io.Writer, executable string, input io.Re
 			return fmt.Errorf("--self-update must be used on its own")
 		}
 	}
+	operations := 0
+	for _, active := range []bool{*menu, *settings, *update, *estimate, *preview, *approve != "", *capabilities, *setupRequested, *rollback, *versionRequested, setupRepo.url != ""} {
+		if active {
+			operations++
+		}
+	}
+	if operations > 1 || (*unpack && (*estimate || *rollback || *setupRequested || setupRepo.url != "")) {
+		return errors.New("choose only one operation")
+	}
+	if *capabilities {
+		return json.NewEncoder(stdout).Encode(map[string]any{"reader": config.ReaderVersion, "schemas": []int{config.ReaderVersion}, "preview": true})
+	}
+	if setupRepo.url != "" {
+		if setupRepo.channel != "stable" && setupRepo.channel != "latest" && setupRepo.channel != "nightly" {
+			return errors.New("invalid channel")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		return setupRepo.configure(ctx, filepath.Dir(*manifest), stdout)
+	}
+	invalid := ""
+	flags.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "github", "asset", "channel", "entry", "runtime", "subtree":
+			invalid = f.Name
+		case "approve":
+			if *approve == "" {
+				invalid = f.Name
+			}
+		}
+	})
+	if invalid != "" {
+		return fmt.Errorf("invalid --%s argument or missing --github", invalid)
+	}
 	if *versionRequested {
 		fmt.Fprintln(stdout, "Portable Updater", Version)
 		return nil
@@ -65,60 +117,55 @@ func run(args []string, stdout, stderr io.Writer, executable string, input io.Re
 		defer cancel()
 		return selfupdate.Start(ctx, executable, Version, stdout)
 	}
-	manifestProvided := false
-	flags.Visit(func(f *flag.Flag) {
-		if f.Name == "manifest" {
-			manifestProvided = true
+	in, okIn := input.(*os.File)
+	out, okOut := stdout.(*os.File)
+	terminal := !*plain && okIn && okOut && term.IsTerminal(in.Fd()) && term.IsTerminal(out.Fd())
+	if *menu || *settings || terminal && (*setupRequested || len(args) == 0) {
+		if !terminal {
+			return errors.New("settings and menu require an interactive terminal")
 		}
-	})
-	_, manifestError := os.Stat(*manifest)
-	if *setupRequested || (!*rollback && !manifestProvided && errors.Is(manifestError, os.ErrNotExist)) {
-		return setup.Wizard(input, stdout, executable)
+		start := ""
+		if *menu {
+			start = "menu"
+		} else if *settings || *setupRequested {
+			start = "settings"
+		}
+		return tui.Run(*manifest, Version, start, input, stdout)
+	}
+	if *setupRequested {
+		return errors.New("run updater.exe --settings in a terminal")
 	}
 	configuration, e := config.Load(*manifest)
 	if e != nil {
 		return e
 	}
-	// Windows locks are released by the OS even if this process is interrupted.
-	unlock, e := platform.LockUpdater(filepath.Join(configuration.Home, "updater.lock"))
+	project, unlock, e := updater.Open(configuration)
 	if e != nil {
 		return e
 	}
 	defer unlock()
-	project, e := updater.New(configuration)
-	if e != nil {
-		return e
-	}
-	log, e := openLog(configuration.Work)
-	if e != nil {
-		return e
-	}
-	defer log.Close()
-	fmt.Fprintln(log, "\nRun:", time.Now().UTC().Format(time.RFC3339))
-	project.SetOutput(log)
-	display := console.WithLog(stdout, log)
+	project.SetOutput(stdout)
+	display := stdout
 	fmt.Fprintln(display, "Portable Updater", Version)
 	if *rollback {
 		e = project.Restore(display)
 	} else {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 		defer cancel()
-		e = project.Update(ctx, display)
-	}
-	if e != nil {
-		var detailed interface{ LogDetails() string }
-		if errors.As(e, &detailed) {
-			fmt.Fprintln(log, detailed.LogDetails())
+		request := updater.Request{Mode: updater.Install, Approval: *approve, AllowUnpack: *unpack}
+		if *estimate {
+			request.Mode = updater.Estimate
 		}
-		fmt.Fprintln(log, "ERROR:", e)
-		return fmt.Errorf("%w (log: %s)", e, filepath.Join(configuration.Work, "update.log"))
+		if *preview {
+			request.Mode = updater.Preview
+		}
+		var plan updater.Plan
+		plan, e = project.Run(ctx, display, request)
+		if e == nil && (*estimate || *preview) {
+			encoder := json.NewEncoder(display)
+			encoder.SetIndent("", "  ")
+			e = encoder.Encode(plan)
+		}
 	}
 	return e
-}
-func openLog(util string) (*os.File, error) {
-	dir := util
-	if e := os.MkdirAll(dir, 0755); e != nil {
-		return nil, e
-	}
-	return os.OpenFile(filepath.Join(dir, "update.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
 }

@@ -1,11 +1,31 @@
 {
-  "schema": 2,
+  "schema": 4,
   "name": "DOSBox Pure portable game",
-  "adapter": "adapters/dosbox-pure-windows.json",
   "runtime": "dosbox-pure",
   "channel": "latest",
-  "saves": [
-    "saves",
-    "DOSBoxPure.cfg"
-  ]
+  "saves": [],
+  "min_reader": 4,
+  "rules": {
+    "schema": 1,
+    "id": "dosbox-pure-unleashed-windows-x64",
+    "display_name": "DOSBox Pure Unleashed",
+    "platform": "windows",
+    "architecture": "amd64",
+    "executable": "DOSBoxPure.exe",
+    "version": {
+      "kind": "artifact-sha256"
+    },
+    "source": {
+      "provider": "forgejo",
+      "host": "https://codeberg.org",
+      "repository": "schelling/dosbox-pure-unleashed",
+      "asset_pattern": "^dosbox_pure_unleashed-windows-64bit-.*\\.zip$",
+      "checksum": "when-published"
+    },
+    "preserve": [],
+    "required_package": [
+      "DOSBoxPure.exe"
+    ],
+    "required_state": []
+  }
 }

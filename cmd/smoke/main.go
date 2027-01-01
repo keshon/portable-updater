@@ -56,7 +56,7 @@ func smoke(archive, version string) (result error) {
 	if err != nil {
 		return err
 	}
-	executable := filepath.Join(packageDir, "portable-update.exe")
+	executable := filepath.Join(packageDir, "updater.exe")
 	err = invoke(executable, []string{"--version"}, "", "Portable Updater "+version, false)
 	if err != nil {
 		return err
@@ -75,59 +75,47 @@ func smoke(archive, version string) (result error) {
 	if err != nil {
 		return err
 	}
-	// Cancel after detection and review, rather than before choosing a location.
-	err = invoke(executable, nil, container+"\nq\n", "Setup cancelled", false)
+	installed := filepath.Join(container, "updater.exe")
+	if err = files.CopyFile(executable, installed); err != nil {
+		return err
+	}
+	path := filepath.Join(container, "updater.json")
+	body, err := bundle.Files.ReadFile("examples/llamacpp.json")
 	if err != nil {
+		return err
+	}
+	var draft config.Instance
+	if err = json.Unmarshal(body, &draft); err != nil {
+		return err
+	}
+	if err = config.SaveSettings(path, draft, nil); err != nil {
+		return err
+	}
+	if err = invoke(installed, []string{"--non-interactive", "--rollback"}, "", "no previous version", true); err != nil {
 		return err
 	}
 	after, err := treeHashes(container)
 	if err != nil {
 		return err
 	}
-	if len(before) != len(after) {
-		return fmt.Errorf("cancelled setup wrote files")
+	if len(after) != len(before)+2 {
+		return fmt.Errorf("unexpected files: %v", after)
 	}
-	err = checkHashes(before, after)
+	if _, err = config.Load(path); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(container)
 	if err != nil {
 		return err
 	}
-	err = invoke(executable, nil, container+"\n\n", "updater is ready", false)
-	if err != nil {
-		return err
+	for _, entry := range entries {
+		switch entry.Name() {
+		case "updater.json", "updater.exe", "launch.cmd", "llama", "data":
+		default:
+			return fmt.Errorf("unexpected entry %s", entry.Name())
+		}
 	}
-	after, err = treeHashes(container)
-	if err != nil {
-		return err
-	}
-	err = checkHashes(before, after)
-	if err != nil {
-		return err
-	}
-	home := filepath.Join(container, "util", "portable-update")
-	loaded, err := config.Load(filepath.Join(home, "update.json"))
-	if err != nil {
-		return err
-	}
-	if loaded.Instance.Runtime != "llama" || loaded.Instance.Channel != "nightly" {
-		return fmt.Errorf("setup generated unexpected runtime/channel")
-	}
-	_, err = os.Stat(filepath.Join(container, "tmp", "portable-update"))
-	if !os.IsNotExist(err) {
-		return fmt.Errorf("setup unexpectedly started an update: %v", err)
-	}
-	installed := filepath.Join(home, "portable-update.exe")
-	err = invoke(installed, []string{"--setup"}, "\n", "Already configured", false)
-	if err != nil {
-		return err
-	}
-	unchanged, err := treeHashes(container)
-	if err != nil {
-		return err
-	}
-	if len(unchanged) != len(after) {
-		return fmt.Errorf("repeated setup wrote files")
-	}
-	return checkHashes(after, unchanged)
+	return checkHashes(before, after)
 }
 
 func invoke(executable string, args []string, input, expected string, allowFailure bool) error {
@@ -147,12 +135,13 @@ func invoke(executable string, args []string, input, expected string, allowFailu
 }
 
 func runtimeFixture(root string) error {
-	body, err := bundle.Files.ReadFile("adapters/llamacpp-windows.json")
+	body, err := bundle.Files.ReadFile("examples/llamacpp.json")
 	if err != nil {
 		return err
 	}
-	var adapter config.Adapter
-	err = json.Unmarshal(body, &adapter)
+	var draft config.Instance
+	err = json.Unmarshal(body, &draft)
+	adapter := draft.Rules
 	if err != nil {
 		return err
 	}

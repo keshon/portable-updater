@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="560" viewBox="0 0 1080 560" font-family="Consolas, monospace" font-size="16">
+<title>Portable Updater — review</title>
+<rect width="1080" height="560" fill="#1d2731"/>
+<rect x="0" y="0" width="1080" height="20" fill="#11161c"/>
+<rect x="0" y="20" width="850" height="20" fill="#11161c"/>
+<rect x="850" y="20" width="230" height="20" fill="#11161c"/>
+<rect x="0" y="40" width="1080" height="20" fill="#11161c"/>
+<rect x="10" y="240" width="570" height="20" fill="#334a5b"/>
+<rect x="20" y="280" width="120" height="20" fill="#334a5b"/>
+<rect x="160" y="280" width="230" height="20" fill="#334a5b"/>
+<rect x="0" y="500" width="1080" height="20" fill="#11161c"/>
+<rect x="0" y="520" width="20" height="20" fill="#11161c"/>
+<rect x="20" y="520" width="40" height="20" fill="#11161c"/>
+<rect x="60" y="520" width="50" height="20" fill="#11161c"/>
+<rect x="110" y="520" width="40" height="20" fill="#11161c"/>
+<rect x="150" y="520" width="50" height="20" fill="#11161c"/>
+<rect x="200" y="520" width="70" height="20" fill="#11161c"/>
+<rect x="270" y="520" width="40" height="20" fill="#11161c"/>
+<rect x="310" y="520" width="10" height="20" fill="#11161c"/>
+<rect x="320" y="520" width="90" height="20" fill="#11161c"/>
+<rect x="410" y="520" width="40" height="20" fill="#11161c"/>
+<rect x="450" y="520" width="30" height="20" fill="#11161c"/>
+<rect x="480" y="520" width="70" height="20" fill="#11161c"/>
+<rect x="550" y="520" width="530" height="20" fill="#11161c"/>
+<rect x="0" y="540" width="1080" height="20" fill="#11161c"/>
+<text x="20" y="35" fill="#f1f4f8" font-weight="bold" textLength="140" lengthAdjust="spacingAndGlyphs">Review changes</text>
+<text x="180" y="35" fill="#f1f4f8" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="210" y="35" fill="#f1f4f8" font-weight="bold" textLength="50" lengthAdjust="spacingAndGlyphs">PCSX2</text>
+<text x="850" y="35" fill="#8e9ca9" textLength="160" lengthAdjust="spacingAndGlyphs">Portable Updater</text>
+<text x="1030" y="35" fill="#8e9ca9" textLength="30" lengthAdjust="spacingAndGlyphs">dev</text>
+<rect x="594" y="60" width="2" height="20" fill="#334a5b"/>
+<text x="20" y="95" fill="#79c8d0" font-weight="bold" textLength="180" lengthAdjust="spacingAndGlyphs">Update to v2.9.282</text>
+<rect x="594" y="80" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="95" fill="#79c8d0" font-weight="bold" textLength="130" lengthAdjust="spacingAndGlyphs">Selected file</text>
+<text x="900" y="95" fill="#8e9ca9" textLength="50" lengthAdjust="spacingAndGlyphs">Enter</text>
+<text x="970" y="95" fill="#8e9ca9" textLength="90" lengthAdjust="spacingAndGlyphs">Full path</text>
+<rect x="594" y="100" width="2" height="20" fill="#334a5b"/>
+<text x="40" y="135" fill="#d5dee7" textLength="20" lengthAdjust="spacingAndGlyphs">51</text>
+<text x="80" y="135" fill="#d5dee7" textLength="160" lengthAdjust="spacingAndGlyphs">will be replaced</text>
+<rect x="594" y="120" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="135" fill="#d5dee7" textLength="90" lengthAdjust="spacingAndGlyphs">local.ini</text>
+<text x="50" y="155" fill="#d5dee7" textLength="10" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="80" y="155" fill="#d5dee7" textLength="130" lengthAdjust="spacingAndGlyphs">will be added</text>
+<rect x="594" y="140" width="2" height="20" fill="#334a5b"/>
+<text x="50" y="175" fill="#d5dee7" textLength="10" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="80" y="175" fill="#d5dee7" textLength="150" lengthAdjust="spacingAndGlyphs">will be removed</text>
+<rect x="594" y="160" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="175" fill="#f3d58a" textLength="370" lengthAdjust="spacingAndGlyphs">The new release leaves this file out.</text>
+<rect x="594" y="180" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="195" fill="#f3d58a" textLength="310" lengthAdjust="spacingAndGlyphs">Updating will delete your copy.</text>
+<text x="20" y="215" fill="#f3d58a" font-weight="bold" textLength="210" lengthAdjust="spacingAndGlyphs">Check before updating</text>
+<text x="560" y="215" fill="#8e9ca9" textLength="10" lengthAdjust="spacingAndGlyphs">1</text>
+<rect x="594" y="200" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="220" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="235" fill="#8e9ca9" textLength="430" lengthAdjust="spacingAndGlyphs">To keep your copy, add this path to Keep in</text>
+<text x="20" y="255" fill="#f1f4f8" font-weight="bold" textLength="170" lengthAdjust="spacingAndGlyphs">❯ Will be removed</text>
+<text x="250" y="255" fill="#f1f4f8" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">local.ini</text>
+<rect x="594" y="240" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="255" fill="#8e9ca9" textLength="90" lengthAdjust="spacingAndGlyphs">Settings.</text>
+<rect x="594" y="260" width="2" height="20" fill="#334a5b"/>
+<text x="30" y="295" fill="#d5dee7" textLength="100" lengthAdjust="spacingAndGlyphs">Update now</text>
+<text x="170" y="295" fill="#d5dee7" textLength="210" lengthAdjust="spacingAndGlyphs">View all changes (53)</text>
+<rect x="594" y="280" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="295" fill="#79c8d0" font-weight="bold" textLength="120" lengthAdjust="spacingAndGlyphs">First update</text>
+<rect x="594" y="300" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="320" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="335" fill="#8e9ca9" textLength="390" lengthAdjust="spacingAndGlyphs">This folder already contains files. The</text>
+<rect x="594" y="340" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="355" fill="#8e9ca9" textLength="420" lengthAdjust="spacingAndGlyphs">updater cannot tell which ones you edited.</text>
+<rect x="594" y="360" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="375" fill="#8e9ca9" textLength="420" lengthAdjust="spacingAndGlyphs">Check the full list if you customized this</text>
+<rect x="594" y="380" width="2" height="20" fill="#334a5b"/>
+<text x="620" y="395" fill="#8e9ca9" textLength="130" lengthAdjust="spacingAndGlyphs">installation.</text>
+<rect x="594" y="400" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="420" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="440" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="460" width="2" height="20" fill="#334a5b"/>
+<rect x="594" y="480" width="2" height="20" fill="#334a5b"/>
+<text x="20" y="535" fill="#79c8d0" font-weight="bold" textLength="40" lengthAdjust="spacingAndGlyphs">↑↓←→</text>
+<text x="70" y="535" fill="#d5dee7" textLength="40" lengthAdjust="spacingAndGlyphs">Move</text>
+<text x="150" y="535" fill="#79c8d0" font-weight="bold" textLength="50" lengthAdjust="spacingAndGlyphs">Enter</text>
+<text x="210" y="535" fill="#d5dee7" textLength="60" lengthAdjust="spacingAndGlyphs">Select</text>
+<text x="310" y="535" fill="#79c8d0" font-weight="bold" textLength="10" lengthAdjust="spacingAndGlyphs">S</text>
+<text x="330" y="535" fill="#d5dee7" textLength="80" lengthAdjust="spacingAndGlyphs">Settings</text>
+<text x="450" y="535" fill="#79c8d0" font-weight="bold" textLength="30" lengthAdjust="spacingAndGlyphs">Esc</text>
+<text x="490" y="535" fill="#d5dee7" textLength="60" lengthAdjust="spacingAndGlyphs">Cancel</text>
+</svg>

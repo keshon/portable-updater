@@ -24,6 +24,7 @@ type downloadRange struct{ start, end int64 }
 
 // Downloader borrows Client when supplied; otherwise each worker owns a transport.
 type Downloader struct {
+	Progress   func(asset release.Asset, completed int64)
 	Client     *http.Client
 	workers    int
 	chunkBytes int64
@@ -90,6 +91,9 @@ func Fetch(ctx context.Context, asset release.Asset, destination string, progres
 }
 
 func (d *Downloader) Fetch(ctx context.Context, asset release.Asset, destination string, progress io.Writer) error {
+	if d.Progress != nil {
+		d.Progress(asset, 0)
+	}
 	workers := d.workers
 	if workers <= 0 {
 		workers = 8
@@ -110,6 +114,9 @@ func (d *Downloader) Fetch(ctx context.Context, asset release.Asset, destination
 			}
 		}
 		if expected != "" && digest == expected {
+			if d.Progress != nil {
+				d.Progress(asset, asset.Size)
+			}
 			fmt.Fprintln(progress, "Using the verified download.")
 			return nil
 		}
@@ -178,6 +185,9 @@ func (d *Downloader) Fetch(ctx context.Context, asset release.Asset, destination
 			continue
 		}
 		completed += r.bytes
+		if d.Progress != nil {
+			d.Progress(asset, completed)
+		}
 		fmt.Fprintf(progress, "\rDownloading... %d%% (%d / %d MB)", completed*100/asset.Size, completed/(1<<20), (asset.Size+(1<<20)-1)/(1<<20))
 	}
 	fmt.Fprintln(progress)

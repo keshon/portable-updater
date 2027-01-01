@@ -47,8 +47,7 @@ func Discover(selection string, profiles []Profile) ([]Candidate, error) {
 		if !info.IsDir() && !strings.EqualFold(filepath.Clean(filepath.Join(active, p.Adapter.Executable)), absolute) {
 			return
 		}
-		plan := Plan{Root: root, Profile: p}
-		if plan.validateRuntime(active) != nil {
+		if p.validateRuntime(active) != nil {
 			return
 		}
 		key := strings.ToLower(filepath.Clean(root) + "|" + filepath.Clean(runtime) + "|" + p.ID)
@@ -83,7 +82,7 @@ func Discover(selection string, profiles []Profile) ([]Candidate, error) {
 			return nil, fmt.Errorf("this folder has too many entries to inspect; choose the application's own folder")
 		}
 		for _, entry := range entries {
-			if !entry.IsDir() || strings.EqualFold(entry.Name(), "util") || strings.EqualFold(entry.Name(), "tmp") {
+			if !entry.IsDir() || strings.HasPrefix(strings.ToLower(entry.Name()), "updater.") || strings.EqualFold(entry.Name(), "util") || strings.EqualFold(entry.Name(), "tmp") {
 				continue
 			}
 			for _, p := range profiles {

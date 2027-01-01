@@ -1,8 +1,53 @@
 {
-  "schema": 2,
+  "schema": 4,
   "name": "Blender",
-  "adapter": "adapters/blender-windows.json",
   "runtime": "blender",
   "channel": "stable",
-  "saves": []
+  "saves": [],
+  "min_reader": 4,
+  "rules": {
+    "schema": 1,
+    "id": "blender-windows-x64",
+    "display_name": "Blender",
+    "platform": "windows",
+    "architecture": "amd64",
+    "executable": "blender.exe",
+    "version": {
+      "kind": "windows-file-version"
+    },
+    "source": {
+      "provider": "json-feed",
+      "feed": {
+        "channels": {
+          "stable": "https://builder.blender.org/download/daily/?format=json&v=2"
+        },
+        "asset": "",
+        "version": "/version",
+        "version_from_asset": true,
+        "select_latest_version": true,
+        "match": {
+          "/app": "Blender",
+          "/platform": "windows",
+          "/architecture": "amd64",
+          "/file_extension": "zip",
+          "/release_cycle": "stable"
+        },
+        "url": "/url",
+        "size": "/file_size",
+        "sha256": "/checksum",
+        "allowed_download_prefixes": [
+          "https://cdn.builder.blender.org/download/daily/"
+        ]
+      }
+    },
+    "preserve": [
+      "portable"
+    ],
+    "required_package": [
+      "blender.exe",
+      "blender-launcher.exe",
+      "blender.shared"
+    ],
+    "required_state": []
+  }
 }

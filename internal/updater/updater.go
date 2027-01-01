@@ -2,20 +2,16 @@ package updater
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"io"
-	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/keshon/portable-updater/internal/config"
-	"github.com/keshon/portable-updater/internal/files"
+	"github.com/keshon/portable-updater/internal/platform"
 	"github.com/keshon/portable-updater/internal/release"
 )
 
 type Engine struct {
 	*transaction
+	manifest          string
 	Instance          config.Instance
 	Adapter           config.Adapter
 	provider          release.ReleaseProvider
@@ -23,16 +19,38 @@ type Engine struct {
 	unpack            func(context.Context, string, string, string, []string, io.Writer) error
 }
 
-// New reads transaction state. The caller must hold the container lock until
-// all engine operations finish; Engine is not safe for concurrent use.
-func New(c *config.Config) (*Engine, error) {
+// Open locks the installation before reconciling its saved state. The caller must
+// defer release until all operations finish. Use the engine sequentially.
+func Open(c *config.Config) (*Engine, func(), error) {
+	releaseLock, err := platform.LockUpdater(c.Root)
+	if err != nil {
+		return nil, nil, err
+	}
+	engine, err := loadEngine(c)
+	if err == nil {
+		err = engine.checkConfig()
+	}
+	if err == nil && engine.PendingRecovery() {
+		err = engine.resume()
+	}
+	if err == nil {
+		err = engine.cleanInterruptedWork()
+	}
+	if err != nil {
+		releaseLock()
+		return nil, nil, err
+	}
+	return engine, releaseLock, nil
+}
+
+func loadEngine(c *config.Config) (*Engine, error) {
 	instance, adapter := c.Instance, c.Adapter
 	u := &transaction{
 		root: c.Root,
-		home: c.Home,
-		work: c.Work,
+		work: c.Root,
 		policy: installPolicy{
 			Name:            instance.Name,
+			Subtree:         instance.Subtree,
 			Runtime:         instance.Runtime,
 			Executable:      adapter.Executable,
 			Preserve:        adapter.Preserve,
@@ -41,37 +59,37 @@ func New(c *config.Config) (*Engine, error) {
 			RequiredPackage: adapter.RequiredPackage,
 		},
 	}
-	body, err := os.ReadFile(u.journalPath())
-	if err != nil && !os.IsNotExist(err) {
-		return nil, err
-	}
-	if err == nil {
-		err = json.Unmarshal(body, &u.state)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	for _, path := range []string{u.state.Stage, u.state.Previous, u.state.Snapshot} {
-		if path == "" {
-			continue
-		}
-		_, err = files.Join(c.Root, path)
-		if err != nil {
-			return nil, err
-		}
-	}
-	if u.state.Previous != "" && !strings.HasPrefix(filepath.ToSlash(u.state.Previous), u.runtimeCopy("previous", "")) {
-		return nil, errors.New("journal previous runtime does not match this container")
-	}
-	stage := filepath.ToSlash(u.state.Stage)
-	candidate := strings.HasPrefix(stage, u.runtimeCopy("next", ""))
-	rejected := strings.HasPrefix(stage, u.runtimeCopy("rejected", ""))
-	if stage != "" && !candidate && !rejected {
-		return nil, errors.New("journal candidate does not match this runtime")
-	}
-
-	return &Engine{transaction: u, Instance: instance, Adapter: adapter}, nil
+	p := &Engine{manifest: c.Manifest, transaction: u, Instance: instance, Adapter: adapter}
+	p.refreshState()
+	return p, nil
 }
 
 func (e *Engine) SetOutput(out io.Writer) { e.logWriter = out }
+
+// PendingRecovery prevents configuration edits during an interrupted swap.
+func (e *Engine) PendingRecovery() bool {
+	return e.Instance.Recovering()
+}
+
+func (e *Engine) CanRestore() bool {
+	if !e.PendingRecovery() && e.Instance.Previous != nil {
+		_, err := e.checked(*e.Instance.Previous, "previous")
+		return err == nil
+	}
+	return false
+}
+
+// InstallationStatus reads the last receipt and rollback availability without changing the installation.
+func InstallationStatus(c *config.Config) (string, bool, error) {
+	e, err := loadEngine(c)
+	if err != nil {
+		return "", false, err
+	}
+	if e.PendingRecovery() {
+		return "Recovery pending", false, nil
+	}
+	if c.Instance.Installed == nil {
+		return "Version unknown", e.CanRestore(), nil
+	}
+	return c.Instance.Installed.Tag, e.CanRestore(), nil
+}

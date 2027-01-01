@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -66,7 +67,9 @@ func TestCompanionArchivesAreOneTransaction(t *testing.T) {
 			first := archiveBytes(t, entries)
 			second := archiveBytes(t, map[string][]byte{"dependency.dll": []byte("second dependency")})
 			bodies := map[string][]byte{"/app.zip": primary, "/deps-v1.zip": first, "/deps-v2.zip": second}
+			var requests atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
 				http.ServeContent(w, r, r.URL.Path, time.Time{}, bytes.NewReader(bodies[r.URL.Path]))
 			}))
 			defer server.Close()
@@ -85,7 +88,11 @@ func TestCompanionArchivesAreOneTransaction(t *testing.T) {
 			adapter := config.Adapter{ID: "fixture", Executable: "emu.exe", Source: release.Source{CompanionPatterns: []string{`^deps.zip$`}}, RequiredPackage: []string{"emu.exe", "dependency.dll"}}
 			adapter.Version.Kind = "artifact-sha256"
 			u.policy.RequiredPackage = adapter.RequiredPackage
-			project := Engine{transaction: u, provider: provider, Adapter: adapter, Instance: config.Instance{Channel: "nightly"}}
+			project := Engine{transaction: u, provider: provider, Adapter: adapter, Instance: config.Instance{Channel: "nightly", Runtime: u.policy.Runtime, KeepPrevious: true}}
+			if mode == "success" {
+				project.Instance.Schema = config.ReaderVersion
+				checkPlan(t, &project, &requests)
+			}
 			err := project.Update(context.Background(), io.Discard)
 			if mode != "success" {
 				if err == nil {
@@ -123,8 +130,11 @@ func TestCompanionArchivesAreOneTransaction(t *testing.T) {
 			if read(t, filepath.Join(u.runtime(), "dependency.dll")) != "first dependency" {
 				t.Fatal("rollback did not restore whole package set")
 			}
-			if e = project.Update(context.Background(), io.Discard); e != nil {
-				t.Fatal(e)
+			if project.Instance.Installed == nil || project.Instance.Installed.Companions[0].URL != server.URL+"/deps-v1.zip" {
+				t.Fatal("restore lost the matching receipt")
+			}
+			if err := project.Update(context.Background(), io.Discard); err != nil {
+				t.Fatal(err)
 			}
 			if read(t, filepath.Join(u.runtime(), "dependency.dll")) != "second dependency" {
 				t.Fatal("receipt incorrectly skipped reinstallation after rollback with an identical launcher")
@@ -151,5 +161,45 @@ func TestCompanionHonorsRemainingExtractionBudget(t *testing.T) {
 	}
 	if files.Exists(filepath.Join(dest, "dependency.dll")) {
 		t.Fatal("wrote file before checking budget")
+	}
+}
+
+func checkPlan(t *testing.T, p *Engine, requests *atomic.Int32) {
+	t.Helper()
+	ctx := t.Context()
+	before := p.state
+	estimate, err := p.Run(ctx, io.Discard, Request{Mode: Estimate})
+	if err != nil || estimate.Status != "selected" || estimate.DownloadBytes == 0 || before != p.state {
+		t.Fatalf("metadata %+v: %v", estimate, err)
+	}
+	preview, err := p.Run(ctx, io.Discard, Request{Mode: Preview})
+	if err != nil || !preview.FirstUpdate || !preview.ReviewRequired || preview.Token == "" || p.state != before {
+		t.Fatalf("preview %+v: %v", preview, err)
+	}
+	if err = p.Update(ctx, io.Discard); err == nil {
+		t.Fatal("unreviewed install allowed")
+	}
+	put(t, filepath.Join(p.runtime(), "local.txt"), "edited after preview")
+	_, err = p.Run(ctx, io.Discard, Request{Mode: Install, Approval: preview.Token})
+	if err == nil || read(t, filepath.Join(p.runtime(), "local.txt")) != "edited after preview" {
+		t.Fatal("stale plan applied")
+	}
+	downloads := &ReviewDownloads{}
+	defer downloads.Close()
+	preview, err = p.Run(ctx, io.Discard, Request{Mode: Preview, Downloads: downloads})
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeRequests := requests.Load()
+	applied, err := p.Run(ctx, io.Discard, Request{Mode: Install, Approval: preview.Token, Downloads: downloads})
+	if requests.Load() != beforeRequests {
+		t.Fatal("approval downloaded reviewed assets again")
+	}
+	if err := downloads.Close(); err != nil {
+		t.Fatal(err)
+	}
+	assertNoScratch(t, p.work)
+	if err != nil || applied.Status != "installed" || applied.Token != preview.Token {
+		t.Fatalf("apply %+v: %v", applied, err)
 	}
 }

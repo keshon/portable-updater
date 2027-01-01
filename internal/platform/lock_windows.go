@@ -2,21 +2,43 @@ package platform
 
 import (
 	"fmt"
-	"syscall"
-	"unsafe"
+	"os"
+
+	"golang.org/x/sys/windows"
 )
 
-// Open an ordinary lock file with no sharing. Windows closes the handle after
-// a crash; an existing filename is harmless and never requires manual removal.
-func LockUpdater(path string) (func(), error) {
-	p, e := syscall.UTF16PtrFromString(path)
-	if e != nil {
-		return nil, e
+// Directory file IDs identify the same installation through path aliases.
+func DirectoryID(path string) (string, error) {
+	dir, err := os.Open(path)
+	if err != nil {
+		return "", err
 	}
-	proc := syscall.NewLazyDLL("kernel32.dll").NewProc("CreateFileW")
-	handle, _, e := proc.Call(uintptr(unsafe.Pointer(p)), 0xC0000000, 0, 0, 4, 0x80, 0)
-	if handle == ^uintptr(0) {
-		return nil, fmt.Errorf("another updater is running, or its lock cannot be opened: %v", e)
+	defer dir.Close()
+	var info windows.ByHandleFileInformation
+	if err = windows.GetFileInformationByHandle(windows.Handle(dir.Fd()), &info); err != nil {
+		return "", err
 	}
-	return func() { syscall.CloseHandle(syscall.Handle(handle)) }, nil
+	if info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY == 0 {
+		return "", fmt.Errorf("expected a directory: %s", path)
+	}
+	return fmt.Sprintf("%08x-%08x%08x", info.VolumeSerialNumber, info.FileIndexHigh, info.FileIndexLow), nil
+}
+
+func LockUpdater(root string) (func(), error) {
+	id, err := DirectoryID(root)
+	if err != nil {
+		return nil, err
+	}
+	name, err := windows.UTF16PtrFromString("Global\\PortableUpdater-" + id)
+	if err != nil {
+		return nil, err
+	}
+	handle, err := windows.CreateMutex(nil, false, name)
+	if err != nil {
+		if handle != 0 {
+			windows.CloseHandle(handle)
+		}
+		return nil, fmt.Errorf("another updater is running or the installation cannot be locked: %w", err)
+	}
+	return func() { windows.CloseHandle(handle) }, nil
 }

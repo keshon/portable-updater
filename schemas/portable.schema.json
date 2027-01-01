@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable Updater installation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "min_reader",
+    "name",
+    "runtime",
+    "channel",
+    "saves",
+    "rules"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "const": 4
+    },
+    "min_reader": {
+      "const": 4
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtime": {
+      "type": "string",
+      "minLength": 1
+    },
+    "channel": {
+      "enum": [
+        "stable",
+        "latest",
+        "nightly"
+      ]
+    },
+    "saves": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "rules": {
+      "$ref": "adapter.schema.json"
+    },
+    "subtree": {
+      "type": "string",
+      "minLength": 1
+    },
+    "strict_latest": {
+      "type": "boolean"
+    },
+    "scratch": {
+      "type": "string"
+    },
+    "keep_previous": {
+      "type": "boolean",
+      "default": false
+    },
+    "installed": {
+      "$ref": "#/$defs/receipt"
+    },
+    "previous": {
+      "$ref": "#/$defs/backup"
+    },
+    "pending": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtime",
+        "from",
+        "to"
+      ],
+      "properties": {
+        "runtime": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/$defs/backup"
+        },
+        "to": {
+          "$ref": "#/$defs/backup"
+        },
+        "rollback": {
+          "type": "boolean"
+        },
+        "committed": {
+          "type": "boolean"
+        },
+        "discard": {
+          "$ref": "#/$defs/backup"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "identity"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "identity": {
+          "type": "string"
+        },
+        "receipt": {
+          "$ref": "#/$defs/receipt"
+        },
+        "removing": {
+          "type": "boolean"
+        }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "browser_download_url",
+        "digest",
+        "size"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "browser_download_url": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adapter",
+        "tag",
+        "asset",
+        "executable_hash",
+        "files",
+        "installed_at"
+      ],
+      "properties": {
+        "adapter": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        },
+        "asset": {
+          "$ref": "#/$defs/asset"
+        },
+        "companions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/asset"
+          }
+        },
+        "executable_hash": {
+          "type": "string"
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "installed_at": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

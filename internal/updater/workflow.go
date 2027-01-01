@@ -8,7 +8,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/console"
 	"github.com/keshon/portable-updater/internal/download"
 	"github.com/keshon/portable-updater/internal/files"
@@ -55,11 +57,25 @@ func (p *Engine) validateCandidate(path string, expected Version) error {
 	return nil
 }
 
-func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error) {
+func (p *Engine) Update(ctx context.Context, display io.Writer) error {
+	_, err := p.Run(ctx, display, Request{Mode: Install})
+	return err
+}
+
+func (p *Engine) run(ctx context.Context, display io.Writer, request Request, plan *Plan) (resultErr error) {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := p.checkConfig(); err != nil {
+		return err
+	}
 	console.New(display).Heading("%s\nChecking for updates...", p.policy.Name)
-	if p.state.Phase == "swapping" || p.state.Phase == "old_moved" || p.state.Phase == "rolling_back" {
+	if p.PendingRecovery() {
+		if p.preview {
+			return errors.New("recover the interrupted transaction before preview")
+		}
 		fmt.Fprintln(display, "Recovering the interrupted update...")
-		err := p.recover()
+		err := p.resume()
 		if err != nil {
 			return err
 		}
@@ -96,6 +112,7 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 			return err
 		}
 	}
+	request.report(Resolving)
 	provider := p.provider
 	if provider == nil {
 		provider, err = release.Lookup(p.Adapter.Source.Provider)
@@ -103,9 +120,24 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 			return err
 		}
 	}
-	selected, err := provider.Latest(ctx, p.Adapter.Source, p.Instance.Channel)
+	source := p.Adapter.Source
+	source.StrictLatest = p.Instance.StrictLatest
+	var selected release.Selection
+	if gh, ok := provider.(release.GitHubProvider); ok && request.Interactive {
+		selected, err = gh.ResolveInteractive(ctx, source, p.Instance.Channel, request.Pinned)
+	} else {
+		selected, err = provider.Latest(ctx, source, p.Instance.Channel)
+	}
 	if err != nil {
 		return err
+	}
+	plan.Release = selected
+	if request.Selected != nil {
+		request.Selected(selected)
+	}
+	plan.Status = "selected"
+	for _, asset := range append([]release.Asset{selected.Asset}, selected.Companions...) {
+		plan.DownloadBytes += asset.Size
 	}
 	if len(selected.Companions) != len(p.Adapter.Source.CompanionPatterns) {
 		return errors.New("release did not supply all configured companion archives")
@@ -120,6 +152,8 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 			if err != nil {
 				return fmt.Errorf("installed version is newer than %s but incomplete; refusing a downgrade: %w", selected.Tag, err)
 			}
+			plan.Status = "newer"
+			plan.DownloadBytes = 0
 			fmt.Fprintf(display, "Installed version %s is newer than %s. Kept the installed runtime.\n", currentString, selected.Tag)
 			return nil
 		}
@@ -129,6 +163,8 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 		return err
 	}
 	if verified {
+		plan.DownloadBytes = 0
+		plan.Status = "current"
 		console.New(display).Success("Already current (%s).", selected.Tag)
 		return nil
 	}
@@ -137,24 +173,72 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 			return errors.New("checksum policy requires a published release digest; current runtime kept")
 		}
 	}
+	if request.Mode == Estimate {
+		return nil
+	}
+	if p.Adapter.Package == "executable-unpack" && !request.AllowUnpack && (p.preview || p.Instance.Schema == config.ReaderVersion) {
+		return errors.New("package preparation runs a downloaded executable, review the source and pass --allow-unpack")
+	}
 	fmt.Fprintf(display, "Updating %s -> %s (%s).\n", currentString, selected.Tag, p.Instance.Channel)
 	fmt.Fprintf(p.output(), "Integrity policy: %s; published digest: %s\n", p.Adapter.Source.Checksum, selected.Asset.Digest)
-	path, err := download.CachePath(p.work, selected.Asset)
+	owner, err := platform.DirectoryID(p.root)
 	if err != nil {
 		return err
 	}
-	err = download.Fetch(ctx, selected.Asset, path, display)
+	scratch, err := newScratch(p.work, owner)
 	if err != nil {
-		return fmt.Errorf("could not download the update; the new package was not installed. Check the connection and run updater-update.cmd again: %w", err)
+		return err
+	}
+	defer func() {
+		if cleanupErr := scratch.close(p.PendingRecovery()); cleanupErr != nil {
+			resultErr = fmt.Errorf("could not remove temporary files: %w", errors.Join(cleanupErr, resultErr))
+		}
+	}()
+	parent, err := p.downloadFolder()
+	if err != nil {
+		return err
+	}
+	var reserve Plan
+	if err = p.checkSpace(&reserve); err != nil {
+		return err
+	}
+	if request.Approval == "" || request.Downloads == nil {
+		needed := plan.DownloadBytes
+		if strings.EqualFold(filepath.VolumeName(parent), filepath.VolumeName(p.root)) {
+			needed += reserve.CopyBytes
+		}
+		if err = requireFree(parent, needed); err != nil {
+			return err
+		}
+	}
+	lease := request.Downloads
+	if lease == nil {
+		lease = &ReviewDownloads{}
+		defer func() { resultErr = errors.Join(resultErr, lease.Close()) }()
+	}
+	downloads, err := lease.acquire(parent, owner)
+	if err != nil {
+		return err
+	}
+	defer lease.mu.Unlock()
+	request.report(Downloading)
+	path, err := download.CachePath(downloads, selected.Asset)
+	if err != nil {
+		return err
+	}
+	downloader := download.Downloader{Progress: request.Transfer}
+	err = downloader.Fetch(ctx, selected.Asset, path, display)
+	if err != nil {
+		return fmt.Errorf("could not download the update; the new package was not installed. Check the connection and run the updater again: %w", err)
 	}
 	var companionPaths []string
 	for _, asset := range selected.Companions {
-		companion, err := download.CachePath(p.work, asset)
+		companion, err := download.CachePath(downloads, asset)
 		if err != nil {
 			return err
 		}
 		fmt.Fprintf(display, "Downloading required package: %s\n", asset.Name)
-		err = download.Fetch(ctx, asset, companion, display)
+		err = downloader.Fetch(ctx, asset, companion, display)
 		if err != nil {
 			return fmt.Errorf("companion download failed; the new package was not installed: %w", err)
 		}
@@ -165,40 +249,23 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 	if err != nil {
 		return err
 	}
-	if p.state.Phase == "staged" {
-		p.state.Phase = "abandoned"
-		err = p.save()
-		if err != nil {
-			return err
-		}
-	}
-	fmt.Fprintln(display, "Verifying and preparing the application package...")
+
+	fmt.Fprintln(display, "Checking the downloaded files...")
 	previousJournal := p.state
-	// Candidate validation and preservation must not consume an existing rollback.
-	// Keep the applied journal on disk until apply reaches its swap boundary.
 	defer func() {
-		if resultErr == nil || previousJournal.Phase != "applied" || p.state.Phase != "staged" {
-			return
-		}
-		hash, err := files.Digest(executable)
-		if err != nil || hash != currentHash {
-			return
-		}
-		previous, err := files.Join(p.root, previousJournal.Previous)
-		if err != nil || !files.Exists(previous) {
-			return
-		}
-		p.state = previousJournal
-		err = p.save()
-		if err != nil {
-			resultErr = fmt.Errorf("%w; could not restore prior rollback journal: %v", resultErr, err)
+		if p.state.Phase == "staged" && !p.PendingRecovery() {
+			p.state = previousJournal
 		}
 	}()
-	path, err = p.preparePackage(ctx, path, latest)
+	request.report(Preparing)
+	if err = ctx.Err(); err != nil {
+		return err
+	}
+	path, err = p.preparePackage(ctx, path, scratch.path, latest)
 	if err != nil {
 		return err
 	}
-	err = p.stageCandidate(path, false)
+	err = p.stageCandidate(path, scratch)
 	if err != nil {
 		return err
 	}
@@ -223,19 +290,23 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 	if err != nil {
 		return err
 	}
+	request.report(Comparing)
+	if err = ctx.Err(); err != nil {
+		return err
+	}
 	matches, err := p.matchesInstalled(packageFiles)
 	if err != nil {
 		return err
 	}
 	if matches {
-		p.state.Phase = "verified_current"
-		if previousJournal.Phase == "applied" {
-			p.state = previousJournal
+		if request.Approval != "" {
+			return errors.New("reviewed plan changed, application already matches package")
 		}
-		err = p.save()
-		if err != nil {
-			return err
+		plan.Status = "current"
+		if p.preview {
+			return nil
 		}
+		p.state = previousJournal
 		err = p.writeReceipt(selected, currentHash, packageFiles)
 		if err != nil {
 			return err
@@ -243,44 +314,77 @@ func (p *Engine) Update(ctx context.Context, display io.Writer) (resultErr error
 		console.New(display).Success("Already current (%s).", selected.Tag)
 		return nil
 	}
+	if p.preview || p.Instance.Schema == config.ReaderVersion || request.Approval != "" {
+		plan.Status = "prepared"
+		err = p.compare(plan, packageFiles, true)
+		if err != nil {
+			return err
+		}
+		if p.preview {
+			return nil
+		}
+		if request.Approval != "" && request.Approval != plan.Token {
+			return errors.New("reviewed plan changed, preview again")
+		}
+		if plan.ReviewRequired && request.Approval == "" {
+			return ErrReview
+		}
+	}
 	if len(p.policy.Saves) > 0 {
 		fmt.Fprintln(display, "Backing up configured data and preparing application files...")
 	} else {
 		fmt.Fprintln(display, "Preparing application files...")
 	}
-	err = p.apply(false)
+	if err = p.checkConfig(); err != nil {
+		return err
+	}
+	if err = ctx.Err(); err != nil {
+		return err
+	}
+	if err = lease.release(); err != nil {
+		return err
+	}
+	request.report(Applying)
+	err = p.applyChecked(p.receipt(selected, candidateHash, packageFiles), func() error {
+		if err := p.checkConfig(); err != nil {
+			return err
+		}
+		if plan.Token != "" {
+			staged, err := p.packageHashes(candidate)
+			if err != nil {
+				return err
+			}
+			checked := Plan{Release: selected}
+			if err = p.compare(&checked, staged, false); err != nil {
+				return err
+			}
+			if checked.Token != plan.Token {
+				return errors.New("installation or staged files changed before swap")
+			}
+		}
+		return ctx.Err()
+	})
 	if err != nil {
 		return err
 	}
-	err = p.writeReceipt(selected, candidateHash, packageFiles)
-	if err != nil {
-		fmt.Fprintf(p.output(), "Saving release receipt: %v\n", err)
-		console.New(display).Warning("Application updated, but its release record could not be saved. See update.log.")
-	}
-	console.New(display).Success("Updated to %s. Previous version available via updater-rollback.cmd.", selected.Tag)
+	plan.Status = "installed"
+	console.New(display).Success("Updated to %s.", selected.Tag)
 	return nil
 }
-func (p *Engine) Restore(display io.Writer) error {
+func (p *Engine) Restore(display io.Writer) error { return p.RestoreWithProgress(display, nil) }
+
+func (p *Engine) RestoreWithProgress(display io.Writer, report func(Phase)) error {
 	fmt.Fprintf(display, "%s\nRestoring the previous runtime...\n", p.policy.Name)
-	if p.state.Phase == "swapping" || p.state.Phase == "old_moved" || p.state.Phase == "rolling_back" {
-		err := p.recover()
+	if p.PendingRecovery() {
+		err := p.resume()
 		if err != nil {
 			return err
 		}
 	}
-	err := p.rollback()
-	if err != nil {
+	if err := p.restorePrevious(report); err != nil {
 		return err
 	}
-	if p.Adapter.Version.Kind == "artifact-sha256" {
-		console.New(display).Success("Previous application restored. External data kept at its current state.")
-		return nil
-	}
-	value, err := p.fileVersion(filepath.Join(p.runtime(), p.policy.Executable))
-	if err != nil {
-		return err
-	}
-	console.New(display).Success("Restored %s. External data kept at its current state.", value)
+	console.New(display).Success("Previous version restored.")
 	return nil
 }
 

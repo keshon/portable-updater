@@ -17,6 +17,7 @@ import (
 )
 
 type Source struct {
+	StrictLatest      bool      `json:"-"`
 	Provider          string    `json:"provider"`
 	Repository        string    `json:"repository"`
 	AssetPattern      string    `json:"asset_pattern"`
@@ -110,6 +111,9 @@ func selectRepositoryRelease(releases []Release, source Source, channel string) 
 			if pattern.MatchString(a.Name) {
 				assets = append(assets, a)
 			}
+		}
+		if source.StrictLatest && len(assets) == 0 {
+			return Selection{}, fmt.Errorf("no matching asset in %s, review selection", r.Tag)
 		}
 		if len(assets) > 1 {
 			return Selection{}, errors.New("upstream package selection is ambiguous")

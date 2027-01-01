@@ -2,71 +2,72 @@
 
 # Portable Updater
 
-I built Portable Updater to maintain my collection of portable games, emulators and local AI tools. I wanted a consistent way to update application files without rearranging each folder or losing its settings and saves.
+Portable Updater checks for new Windows builds of portable apps, downloads the release files you chose and replaces the application folder. Set it up once per app. After that, double-click `updater.exe` to update.
 
-It's a Windows x64 command-line tool written in Go. JSON adapters describe where to download official packages and which files to preserve. The previous runtime is retained for rollback. The executable runs without an installed Go, Python, PowerShell or 7-Zip.
+![llama.cpp setup with the Windows build and CUDA libraries selected](docs/images/setup.svg)
 
-## Get started
+## Quick start
 
-1. Build with `build.cmd` ([Go requirements](docs/running.md#requirements)), or extract a Windows x64 ZIP from [Releases](https://github.com/keshon/portable-updater/releases).
-2. Double-click `portable-update.exe`. Choose the application folder or executable, review what was detected, then press Enter to set up. Numbered settings on the review screen can be changed directly.
-3. Close the application and double-click `updater-update.cmd` in its folder. The existing application launcher stays in place; `updater-rollback.cmd` restores the previous runtime after an update.
+1. Build with `build.cmd` on Windows x64 or extract `updater.exe` from the release ZIP.
+2. Put it in the parent directory of the application files. For example, put it beside the `llama` folder containing `llama-server.exe`.
+3. Close the application and double-click the updater. Check the detected settings. Press **3** to inspect GitHub files, **S** to save only or **Enter** on **Save & update** to save and update.
+4. Next time, double-click to update. Use `updater.exe --menu` to preview, change settings or restore the previous runtime.
 
-Setup checks the existing runtime and portable settings. It does not move application data, overwrite existing updater files or start an update. See [setup and configuration](docs/running.md#set-up-a-container) for the review steps, custom layouts and building from source.
+By default the updater leaves two files beside your application folder.
 
-## How it works
+```text
+llamacpp/
+  updater.exe
+  updater.json
+  llama/
+    llama-server.exe
+```
 
-![Official releases flow through Portable Updater into the application runtime. The previous runtime is retained for rollback; existing launchers, external data and configured settings are kept.](docs/images/how-it-works.svg)
+The JSON contains your settings and a record of the installed files. Temporary downloads go to Windows TEMP. Open **Menu → Storage** to change that location or keep one previous version for rollback. Extra backups are optional. **Keep** lists the files you want to carry into every update. Everything else in the application folder can be replaced.
 
-Each portable folder has its own updater and configuration. Application launchers are separate from the update and rollback commands. A console wizard handles first-time setup.
+This build uses schema 4. Finish any interrupted update with the original build before setting up a new installation. See [running the updater](docs/running.md) for the switch from older development builds.
 
-To update an installed copy of Portable Updater itself, run `portable-update.exe --self-update` from its `util/portable-update` folder. See [self-update](docs/running.md#update-portable-updater-itself) for scope and recovery.
+## What an update looks like
 
-## Included adapters
+**Download.** For llama.cpp, the updater fetches the main build and its CUDA libraries from the same release. The left panel tracks the current file. The right panel shows the destination and both archives.
 
-| Application | Adapter | Container example |
-| --- | --- | --- |
-| Blender | [blender-windows.json](adapters/blender-windows.json) | [blender.json](examples/blender.json) |
-| DuckStation | [duckstation-windows.json](adapters/duckstation-windows.json) | [duckstation.json](examples/duckstation.json) |
-| llama.cpp (CUDA 13.5) | [llamacpp-windows.json](adapters/llamacpp-windows.json) | [llamacpp.json](examples/llamacpp.json) |
-| KoboldCpp (CUDA) | [koboldcpp-windows.json](adapters/koboldcpp-windows.json) | [koboldcpp.json](examples/koboldcpp.json) |
-| PCSX2 | [pcsx2-windows.json](adapters/pcsx2-windows.json) | [pcsx2.json](examples/pcsx2.json) |
-| RPCS3 | [rpcs3-windows.json](adapters/rpcs3-windows.json) | [rpcs3.json](examples/rpcs3.json) |
-| Cemu | [cemu-windows.json](adapters/cemu-windows.json) | [cemu.json](examples/cemu.json) |
-| Xenia | [xenia-windows.json](adapters/xenia-windows.json) | [xenia.json](examples/xenia.json) |
-| Dolphin | [dolphin-windows.json](adapters/dolphin-windows.json) | [dolphin.json](examples/dolphin.json) |
-| shadPS4 | [shadps4-windows.json](adapters/shadps4-windows.json) | [shadps4.json](examples/shadps4.json) |
-| DOSBox Pure Unleashed | [dosbox-pure-windows.json](adapters/dosbox-pure-windows.json) | [dosbox-pure.json](examples/dosbox-pure.json) |
+![Downloading the second of two llama.cpp archives](docs/images/download.svg)
 
-The shadPS4 adapter updates the emulator core in the configured version directory. Its launcher GUI is separate.
+**Review.** On the first update of an existing installation, check what will disappear. In this example, PCSX2 has a local file called `local.ini`. To keep it, press **S** and add it to **6 Keep** before trying again.
 
-## Example game containers
+![PCSX2 review showing one local file that the update would remove](docs/images/review.svg)
 
-<table>
-  <tr>
-    <th>PCSX2 — Ace Combat Zero</th>
-    <th>RPCS3 — Gran Turismo 6</th>
-  </tr>
-  <tr>
-    <td valign="top"><img src="docs/images/pcsx2-container.png" width="320" alt="Ace Combat Zero container with separate game, data, runtime, utility and temporary folders, plus update and rollback launchers"></td>
-    <td valign="top"><img src="docs/images/rpcs3-container.png" width="320" alt="Gran Turismo 6 container following the same layout with an RPCS3 runtime and update and rollback launchers"></td>
-  </tr>
-</table>
+These screens use sample data rendered by the TUI. [See how review and approval work](docs/running.md#updates-and-review).
 
-These are two folders from my game collection, with separate runtime, data and utility directories. See the [operating guide](docs/running.md#storage-and-cleanup) for updater storage and cleanup. Explorer hides file extensions in these screenshots. The PCSX2 folder also includes a Linux runtime; the updater supports Windows only.
+## Included settings
 
-## Limits
+| Application | Settings |
+| --- | --- |
+| Blender | [blender.json](examples/blender.json) |
+| DuckStation | [duckstation.json](examples/duckstation.json) |
+| llama.cpp (CUDA 13.5) | [llamacpp.json](examples/llamacpp.json) |
+| KoboldCpp (CUDA) | [koboldcpp.json](examples/koboldcpp.json) |
+| PCSX2 | [pcsx2.json](examples/pcsx2.json) |
+| RPCS3 | [rpcs3.json](examples/rpcs3.json) |
+| Cemu | [cemu.json](examples/cemu.json) |
+| Xenia | [xenia.json](examples/xenia.json) |
+| Dolphin | [dolphin.json](examples/dolphin.json) |
+| shadPS4 | [shadps4.json](examples/shadps4.json) |
+| DOSBox Pure Unleashed | [dosbox-pure.json](examples/dosbox-pure.json) |
 
-- Windows x64 only; target applications retain their own OS, hardware and driver requirements.
-- Close the application before updating. Verify it works with its data after changing versions; package validation does not establish compatibility.
-- Rollback needs its retained previous runtime. External user data keeps its current state.
-- Self-update uses published stable Portable Updater releases. Automatic retention cleanup and a whole-collection update command are not implemented.
+The shadPS4 template updates the emulator core in the configured version directory. Its launcher GUI is separate.
+
+## Requirements
+
+Use Windows x64 with an existing portable application and a writable parent folder. Close the application before updating. For KoboldCpp, review the publisher before allowing its downloaded executable to unpack the release.
 
 ## Documentation
 
 - [Running](docs/running.md) - setup, configuration, ordinary use, storage and troubleshooting.
+- [Update the updater itself](docs/running.md#update-portable-updater) with `updater.exe --self-update`.
 - [Architecture](docs/architecture.md) - components, update flow, state ownership and recovery.
 - [Conventions](docs/conventions.md) - development, extension rules and verification.
+- [Two-file product contract](docs/product-direction.md), [architecture review](docs/simplification.md) and [migration plan](docs/migration-plan.md) for the first release.
 
 ## License
 
