@@ -1,0 +1,44 @@
+name: Live Linux self-update
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+      - name: Update an isolated development copy from the latest public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --json tagName --jq .tagName)
+          archive="portable-updater-$tag-linux-x64.zip"
+          work=$(mktemp -d)
+          gh release download "$tag" -p "$archive" -p SHA256SUMS.txt -D "$work"
+          go build -trimpath -o "$work/updater" ./cmd/portable-updater
+          cd "$work"
+          grep -F "  $archive" SHA256SUMS.txt | sha256sum -c -
+          unzip -p "$archive" updater > expected
+          mkdir "test copy"
+          cp updater "test copy/"
+          cd "test copy"
+          echo '{}' > updater.json
+          sha256sum updater.json ../updater > ../unchanged
+          export UPDATER_GITHUB_TOKEN="$GH_TOKEN"
+          unset GH_TOKEN
+          ./updater --version
+          ./updater --self-update
+          cmp updater ../expected
+          ./updater --version | grep -Fx "Portable Updater $tag"
+          ./updater --self-update | grep -F 'already current'
+          sha256sum -c ../unchanged
+          test "$(ls -A)" = "$(printf 'updater\nupdater.json')"
