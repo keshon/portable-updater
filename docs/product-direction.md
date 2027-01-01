@@ -4,16 +4,16 @@ The [operating guide](running.md) describes the current build. The [transition c
 
 ## Two files at rest
 
-Keep Go, Windows x64, Bubble Tea and one executable per installation. A user who accepts the defaults should be able to identify, move and remove the entire updater by looking at two files beside the application directory.
+Keep Go, Windows and Linux x64, Bubble Tea and one executable per installation. A user who accepts the defaults should be able to identify, move and remove the entire updater by looking at two files beside the application directory.
 
 ```text
 koboldcpp/
-  updater.exe
+  updater.exe  (Windows) or updater (Linux)
   updater.json
   extracted/
 ```
 
-The two-file limit covers updater-owned files after setup, checking, preview exit, installation, cancellation, handled failure and completed recovery. It also covers self-update after its helper exits. Existing application files, models and saves belong to the user. No permanent service directory, installed helper, shared database, registry entries, background tasks or implicit downloads folder.
+The two-file limit covers updater-owned files after setup, checking, preview exit, installation, cancellation, handled failure and completed recovery. It also covers self-update after replacement finishes. Existing application files, models and saves belong to the user. No permanent service directory, installed helper, shared database, registry entries, background tasks or implicit downloads folder.
 
 An unconfigured executable may stand alone. Cancelling first setup writes nothing. A crash or blocked cleanup may leave a temporary journal and working files. Report the exact outstanding paths and recover on the next launch. Never call an incomplete cleanup a clean exit. Explicitly retained files are the only other exception.
 

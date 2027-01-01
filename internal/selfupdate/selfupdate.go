@@ -43,28 +43,8 @@ func homeFor(executable string) (string, error) {
 	return "", errors.New("self-update requires " + Binary)
 }
 
-func checkRunningCopy(executable string) error {
-	if runtime.GOOS == "linux" {
-		running, err := os.Stat("/proc/self/exe")
-		if err != nil {
-			return err
-		}
-		target, err := os.Stat(executable)
-		if err != nil {
-			return err
-		}
-		if !os.SameFile(running, target) {
-			return errors.New("this updater has already been replaced. Restart it before updating")
-		}
-	}
-	return nil
-}
-
 // Start installs a stable release for this copy only.
 func Start(ctx context.Context, executable, current string, out io.Writer) error {
-	if err := checkRunningCopy(executable); err != nil {
-		return err
-	}
 	return start(ctx, executable, current, out, nil)
 }
 
@@ -95,9 +75,6 @@ func InstallForMenu(ctx context.Context, current, manifest string, approved Offe
 	if err != nil {
 		return nil, err
 	}
-	if err = checkRunningCopy(exe); err != nil {
-		return nil, err
-	}
 	path, err := filepath.Abs(manifest)
 	if err != nil {
 		return nil, err
@@ -122,6 +99,9 @@ func install(ctx context.Context, executable, current string, out io.Writer, cli
 		return err
 	}
 	defer unlock()
+	if err = checkRunningCopy(executable); err != nil {
+		return err
+	}
 	fmt.Fprintln(out, "Checking for Portable Updater releases...")
 	selected, offer, err := latest(ctx, current, client)
 	if err != nil {

@@ -1,14 +1,14 @@
 # Windows and Linux roadmap
 
-The first target is a native Linux amd64 executable named `updater` beside `updater.json`. Both operating systems share the Go engine, terminal UI, schema and approval rules. Each installation still owns its state. Keep Windows releases working at every step.
+Windows x64 and Linux x64 share the Go engine, terminal UI, configuration and approval rules. Each app has its own updater and settings.
 
 ## Current scope
 
-Stages 1–3 are implemented for the [Linux preview](running.md#linux-preview). The [native lifecycle test](../internal/updater/lifecycle_linux_test.go) uses a local ZIP and checks preservation, permissions, update and rollback. Stage 4 includes tar.gz and a Linux CPU template for llama.cpp. AppImage support and stage 5 are still open.
+Stages 1–5 cover native x64 builds, app updates, rollback and self-update. The [Linux lifecycle test](../internal/updater/lifecycle_linux_test.go) checks local ZIP updates and rollback. See [running the updater](running.md) for platform requirements.
 
 ## 1. Build and CI
 
-Run tests, vet and a native build on both GitHub runners for every push and pull request. Keep the Windows package smoke test. Run Linux checks on Ubuntu with CGO disabled. A cross-build alone cannot verify locking, permissions or rename behavior.
+Run tests, vet and a native build on both GitHub runners for every push and pull request. Smoke-test both extracted packages. Run Linux checks on Ubuntu with CGO disabled. A cross-build alone cannot verify locking, permissions or rename behavior.
 
 ## 2. File operations and recovery
 
@@ -24,8 +24,12 @@ Start with custom GitHub ZIP and 7z rules and SHA-256 receipts. Filter built-in 
 
 The [Ubuntu smoke test](../cmd/smoke/llama-linux.sh) exercised the official CPU builds b13879 → b13880 → b13879. It checks server versions, unchanged preview, repeat update, file hashes, modes, link targets and cleanup. [Run log](https://github.com/keshon/portable-updater/actions/runs/53140670204).
 
-Remaining work includes single-file AppImage replacement with separate user data, testing additional upstream packages, and exercising the TUI with Unicode paths and long names.
+Additional upstream packages and interactive testing with long Unicode paths remain useful follow-ups.
 
 ## 5. Distribution and self-update
 
-Package an executable Linux binary with preserved mode, licenses and a quick start. Test the extracted artifact. Require a platform-specific archive name, checksum, architecture and version before self-replacement. Verify restart into the same menu and preserve other installations. Enable publishing only after native smoke tests pass. Until then Linux builds are for testing and must never fetch a Windows self-update.
+Both native jobs test an extracted ZIP with a quick start and licenses. Linux packages preserve execute permissions. A local HTTPS fixture exercises self-update on both systems. The [release workflow](../.github/workflows/release.yml) combines checksums and publishes both archives together on a tag push.
+
+## Deferred
+
+AppImage support is deferred. The current model replaces an application directory. Single-file applications need separate rules for user data and rollback.

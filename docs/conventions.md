@@ -1,29 +1,22 @@
 # Development conventions
 
-## Linux development
+## Build and test
 
-On Linux amd64 run `CGO_ENABLED=0 go test -timeout 2m ./...`, `go vet ./...` and `CGO_ENABLED=0 go build -trimpath -o updater ./cmd/portable-updater`. CI runs the same native checks and starts the binary with `--version`. Keep OS-specific calls in files ending in _linux.go or _windows.go.
+Use the Go toolchain recommended in [go.mod](../go.mod). Run from the repository root on x64.
+
+| Task | Windows PowerShell | Linux shell |
+| --- | --- | --- |
+| Disable cgo | `$env:CGO_ENABLED = "0"` | `export CGO_ENABLED=0` |
+| Build | `.\build.cmd` | `go build -trimpath -ldflags="-s -w" -o updater ./cmd/portable-updater` |
+| Verify | `.\updater.exe --version` | `./updater --version` |
+| Test | `go test -timeout 2m ./...` | `go test -timeout 2m ./...` |
+| Vet | `go vet ./...` | `go vet ./...` |
+
+[CI](../.github/workflows/test.yml) tests, vets, builds and runs the extracted package on both systems. Windows also runs govulncheck. Keep OS-specific calls in files ending in `_linux.go` or `_windows.go`.
 
 ### Real llama.cpp test
 
 Run [Real llama.cpp Linux cycle](../.github/workflows/llama-linux.yml) manually on a disposable Ubuntu runner. It downloads and runs two official CPU builds without loading a model. The [script](../cmd/smoke/llama-linux.sh) pins their names and SHA-256 digests. When the target leaves the 30 recent GitHub releases, refresh both tags, hashes and expected build numbers together. Routine CI uses local fixtures and does not depend on these releases.
-
-## Windows build and checks
-
-Use a patched Go toolchain on Windows x64. The module language floor is Go 1.26; `go.mod` recommends Go 1.27.4, which Go can download automatically. Dependencies are pinned in `go.mod` and `go.sum`. Run these commands from the repository root:
-
-```cmd
-build.cmd
-build.cmd check
-```
-
-The default command builds `updater.exe` with `CGO_ENABLED=0`. `check` runs vet, compilation and tests. `build.cmd test` runs tests; `build.cmd fmt` formats Go sources. The direct executable build is:
-
-```cmd
-go build -trimpath -ldflags="-s -w" -o updater.exe ./cmd/portable-updater
-```
-
-[Windows CI](../.github/workflows/test.yml) runs `go test -timeout 2m ./...`, `go vet ./...`, a vulnerability scan with `govulncheck`, an executable build, packaging and an extracted-release smoke check on pushes and pull requests. Formatting is a contributor practice; that workflow has no formatting check.
 
 ## Extending support
 
@@ -59,7 +52,7 @@ Use disposable fixtures. Check cancellation, stale settings, an interrupted swap
 
 ## Release packaging and demos
 
-Build a versioned executable from the repository root, then package it:
+Build a versioned executable from the repository root, then package it. The example uses Windows. On Linux change `-o updater.exe` to `-o updater`.
 
 ```cmd
 go build -trimpath -ldflags="-s -w -X=github.com/keshon/portable-updater/internal/app.Version=v0.1.0" -o updater.exe ./cmd/portable-updater
@@ -68,11 +61,11 @@ go run ./cmd/package -version v0.1.0
 
 Set `CGO_ENABLED=0` for release builds. The packager verifies the executable entry point and reported version before writing a ZIP, `SHA256SUMS.txt` and release-note text under ignored `dist`. It refuses to overwrite an existing ZIP. Use a fresh output directory with `-out` for another candidate build.
 
-The [release workflow](../.github/workflows/release.yml) tests, vets, scans vulnerabilities, builds, packages and verifies the extracted ZIP on Windows. A `v*` tag publishes a GitHub release from that tag after checks pass. Manual dispatch builds an artifact only. Confirm the source revision, archive contents, checksum and extracted executable's version before publishing a tag. Test first-time setup from an extracted archive as well as updating an existing container.
+The [release workflow](../.github/workflows/release.yml) tests, vets, scans vulnerabilities, builds, packages and verifies the extracted ZIP on Windows and Linux. It verifies both ZIPs against a combined `SHA256SUMS.txt`. A `v*` tag publishes a GitHub release from that tag after checks pass. Manual dispatch builds an artifact only. Confirm the source revision, archive contents, checksum and extracted executable's version before publishing a tag. Test first-time setup from an extracted archive as well as updating an existing container.
 
 README examples should show actual console output or direct recordings of the application. Do not render logs inside an invented interface. Keep verification summaries separate from program output, and distinguish captured output from manual annotations.
 
-Run the same extracted-release check locally after packaging:
+Run the same extracted-release check locally after packaging. On Linux use `-linux-x64.zip` in place of `-windows-x64.zip`.
 
 ```cmd
 go run ./cmd/smoke -archive dist/portable-updater-v0.1.0-windows-x64.zip -version v0.1.0

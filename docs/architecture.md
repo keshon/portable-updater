@@ -44,10 +44,11 @@ Neither platform can atomically replace two directories and a JSON file in one o
 
 The tar.gz reader limits file contents, entry count and decompressed stream size. It finishes writing regular files and checks the gzip trailer before creating links. On Linux, only sibling shared-library names ending in .so or numeric suffixes are eligible. Each chain must reach a regular file within 16 hops. The updater never writes through a library link. Receipts hash the immediate link target separately from the contents of its destination, so changing a link affects approval even if the bytes are identical. ZIP, 7z, personal backups and Keep still reject symlinks.
 
-## Windows self-update
+## Self-update
 
-The [self-update command](running.md#update-portable-updater) uses the stable GitHub release of `keshon/portable-updater` and expects `portable-updater-vX.Y.Z-windows-x64.zip`. The current executable creates a temporary `updater.self-*` directory beside itself so the replacement stays on the same volume. The downloaded executable acts as its own helper.
+[Self-update](running.md#update-portable-updater) selects the stable GitHub release of `keshon/portable-updater`. The archive must match the tag and platform exactly, either `portable-updater-vX.Y.Z-windows-x64.zip` or `portable-updater-vX.Y.Z-linux-x64.zip`. The TUI rechecks the approved tag, size and digest before downloading.
 
-The TUI checks metadata asynchronously and compares the approved tag, size and digest with a fresh response before downloading. Only the interactive handoff starts the replaced executable with `--menu` and the absolute manifest path.
+Under the installation lock, the updater stages a private `updater.self-*` directory beside the running executable. It checks the archive against GitHub's SHA-256, then verifies the native executable format, x64 architecture, Go entry point and reported version. Both paths recheck the original and candidate hashes before replacement. Only interactive updates reopen the menu with the absolute settings path.
 
-The old version verifies the GitHub asset digest, PE architecture, Go entry point and reported version. The staged executable waits for the installation lock and checks both executable hashes before replacing the old image with `MoveFileEx` and write-through. The parent returns after launching the helper, so its exit status alone cannot confirm the replacement. It then removes its empty staging directory. A failed handoff can leave the staged executable for inspection.
+- **Linux** checks the running file identity via `/proc/self/exe`, syncs the candidate, replaces the executable with a same-filesystem rename and syncs the directories. It cleans staging and releases the lock before the terminal is restored and the new process image starts via exec.
+- **Windows** starts the staged executable as a helper. It waits for the lock and uses `MoveFileEx` with write-through. The parent can exit before replacement finishes. A failed handoff can leave the staged executable for inspection.

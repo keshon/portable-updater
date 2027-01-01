@@ -48,3 +48,18 @@ func replaceBinary(exe, target, before, after string, _ time.Time) error {
 	}
 	return platform.Move(exe, target, true)
 }
+
+func checkRunningCopy(executable string) error {
+	running, err := os.Stat("/proc/self/exe")
+	if err != nil {
+		return err
+	}
+	target, err := os.Stat(executable)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(running, target) {
+		return errors.New("this updater has already been replaced. Restart it before updating")
+	}
+	return nil
+}

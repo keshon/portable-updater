@@ -8,7 +8,6 @@ import (
 	"debug/buildinfo"
 	"flag"
 	"fmt"
-	"github.com/keshon/portable-updater/internal/selfupdate"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	bundle "github.com/keshon/portable-updater"
+	"github.com/keshon/portable-updater/internal/selfupdate"
 )
 
 func main() {

@@ -4,11 +4,12 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"fmt"
-	"github.com/keshon/portable-updater/internal/selfupdate"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/keshon/portable-updater/internal/selfupdate"
 )
 
 func TestPackageIncludesExecutableLicensesAndMatchingChecksum(t *testing.T) {

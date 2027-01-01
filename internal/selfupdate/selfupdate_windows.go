@@ -125,3 +125,6 @@ func replaceBinary(exe, target, before, after string, deadline time.Time) error 
 		time.Sleep(100 * time.Millisecond)
 	}
 }
+
+// Windows holds the running image open until process exit.
+func checkRunningCopy(string) error { return nil }

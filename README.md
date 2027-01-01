@@ -2,34 +2,29 @@
 
 # Portable Updater
 
-Portable Updater checks for new builds of portable apps, downloads the release files you chose and replaces the application folder. Set it up once per app. After that, double-click `updater.exe` to update.
+Update a portable app from GitHub Releases without picking the same archives and unpacking them by hand every time. Put one copy of Portable Updater beside each app, choose the build once, then run the updater whenever you want a new version.
+
+One copy can update llama.cpp and its CUDA libraries together. Another can update PCSX2 and keep your emulator settings. Each copy remembers its own choices in `updater.json`.
 
 ![llama.cpp setup with the Windows build and CUDA libraries selected](docs/images/setup.svg)
 
-## Linux preview
+## Quick start
 
-The Linux x86-64 preview recognizes [llama.cpp for Ubuntu CPU](examples/llamacpp-linux.json) and accepts custom GitHub rules for tar.gz, ZIP and 7z archives. See the [Linux setup guide](docs/running.md#linux-preview). Self-update is currently Windows-only.
+Download the ZIP for your system from [Releases](https://github.com/keshon/portable-updater/releases). If your platform is missing, [build from source](docs/conventions.md#build-and-test).
 
-## Quick start on Windows
+| | Windows x64 | Linux x64 |
+| --- | --- | --- |
+| ZIP ending | `-windows-x64.zip` | `-linux-x64.zip` |
+| Place beside the app folder | `updater.exe` | `updater` |
+| Set up or update | Double-click `updater.exe` | Run `./updater` |
+| Preview, settings and rollback | `.\updater.exe --menu` | `./updater --menu` |
+| Update this tool | `.\updater.exe --self-update` | `./updater --self-update` |
 
-1. Build with `build.cmd` on Windows x64 or extract `updater.exe` from the release ZIP.
-2. Put it in the parent directory of the application files. For example, put it beside the `llama` folder containing `llama-server.exe`.
-3. Close the application and double-click the updater. Check the detected settings. Press **3** to inspect GitHub files, **S** to save only or **Enter** on **Save & update** to save and update.
-4. Next time, double-click to update. Use `updater.exe --menu` to preview, change settings or restore the previous runtime.
+1. Close the app. Put the updater **beside** the folder you want replaced. If the program lives in `llama/`, keep the updater and your models one level above it.
+2. Run the updater. Check the suggested settings or paste the GitHub repository. Press **3** to choose release files. Under **6 Keep**, list local files inside the app folder you want to carry over. **Other files there may be overwritten or removed.**
+3. Choose **Save & update** or press **S** to save only. Next time, run the same executable to update.
 
-By default the updater leaves two files beside your application folder.
-
-```text
-llamacpp/
-  updater.exe
-  updater.json
-  llama/
-    llama-server.exe
-```
-
-The JSON contains your settings and a record of the installed files. Temporary downloads go to Windows TEMP. Open **Menu → Storage** to change that location or keep one previous version for rollback. Extra backups are optional. **Keep** lists the files you want to carry into every update. Everything else in the application folder can be replaced.
-
-This build uses schema 4. Finish any interrupted update with the original build before setting up a new installation. See [running the updater](docs/running.md) for the switch from older development builds.
+By default, only the updater and `updater.json` stay beside your app. Downloads are temporary. To keep one version for rollback, enable **Menu → Storage → Keep previous version** before updating.
 
 ## What an update looks like
 
@@ -43,13 +38,17 @@ This build uses schema 4. Finish any interrupted update with the original build 
 
 These screens use sample data rendered by the TUI. [See how review and approval work](docs/running.md#updates-and-review).
 
-## Included Windows settings
+## Supported apps
+
+For llama.cpp, start with [Windows CUDA 13.5](examples/llamacpp.json) or [Linux CPU](examples/llamacpp-linux.json). Both platforms accept custom GitHub rules for ZIP, 7z and tar.gz packages. See [first run](docs/running.md#first-run) for requirements.
+
+<details>
+<summary>More built-in Windows templates</summary>
 
 | Application | Settings |
 | --- | --- |
 | Blender | [blender.json](examples/blender.json) |
 | DuckStation | [duckstation.json](examples/duckstation.json) |
-| llama.cpp (CUDA 13.5) | [llamacpp.json](examples/llamacpp.json) |
 | KoboldCpp (CUDA) | [koboldcpp.json](examples/koboldcpp.json) |
 | PCSX2 | [pcsx2.json](examples/pcsx2.json) |
 | RPCS3 | [rpcs3.json](examples/rpcs3.json) |
@@ -61,16 +60,13 @@ These screens use sample data rendered by the TUI. [See how review and approval 
 
 The shadPS4 template updates the emulator core in the configured version directory. Its launcher GUI is separate.
 
-## Requirements
-
-For the Windows release, use Windows x64 with an existing portable application and a writable parent folder. Close the application before updating. For KoboldCpp, review the publisher before allowing its downloaded executable to unpack the release.
+</details>
 
 ## Documentation
 
 - [Windows and Linux roadmap](docs/cross-platform.md)
-
 - [Running](docs/running.md) - setup, configuration, ordinary use, storage and troubleshooting.
-- [Update the updater itself](docs/running.md#update-portable-updater) from **Menu → Update Portable Updater** or with `updater.exe --self-update`.
+- [Update the updater itself](docs/running.md#update-portable-updater) from **Menu → Update Portable Updater**.
 - [Architecture](docs/architecture.md) - components, update flow, state ownership and recovery.
 - [Conventions](docs/conventions.md) - development, extension rules and verification.
 - [Two-file product contract](docs/product-direction.md), [architecture review](docs/simplification.md) and [migration plan](docs/migration-plan.md) for the first release.

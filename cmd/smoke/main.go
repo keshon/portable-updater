@@ -7,7 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/keshon/portable-updater/internal/selfupdate"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,6 +16,7 @@ import (
 	bundle "github.com/keshon/portable-updater"
 	"github.com/keshon/portable-updater/internal/config"
 	"github.com/keshon/portable-updater/internal/files"
+	"github.com/keshon/portable-updater/internal/selfupdate"
 )
 
 func main() {
